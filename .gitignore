@@ -22,7 +22,14 @@
 
 # misc
 .DS_Store
+Thumbs.db
 *.pem
+
+# local agent tooling and documentation
+/.agents/
+/skills-lock.json
+*.md
+!README.md
 
 # debug
 npm-debug.log*

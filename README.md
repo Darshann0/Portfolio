@@ -1,20 +1,31 @@
-# Sudarshan Timalsina Portfolio
+# Sudarshan Timalsina - Portfolio
 
-A responsive Next.js portfolio featuring an interactive 3D orbital navigation scene.
+A responsive Next.js portfolio with an interactive 3D orbital navigation scene.
 
-## Run locally
+## Portfolio
 
-Requires Node.js 22.17.1 and npm.
+Visit [timalsinasudarshan.com.np](https://timalsinasudarshan.com.np).
 
-```bash
+## Development
+
+Requires Node.js 22.17.1 and npm. Install dependencies and start the development server:
+
+```sh
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Use the development address printed in the terminal.
 
-## Deploy on Render
+## Render deployment
 
-This repository includes a Render Blueprint in `render.yaml`. In Render, create a new Blueprint and connect `Darshann0/Portfolio`. The Blueprint builds the Next.js app and starts it as a web service on Render's Free plan.
+The repository includes a Render Blueprint in `render.yaml`. Create a Blueprint in Render from `Darshann0/Portfolio`; it installs the locked npm dependencies, builds the Next.js app, and runs it on Render's Free plan.
 
-The Blueprint also attaches `timalsinasudarshan.com.np`. Add the DNS records Render provides at your domain registrar; HTTPS will be enabled after DNS propagates.
+The custom domain is `timalsinasudarshan.com.np`. Configure these DNS records with your domain provider:
+
+| Host | Type | Value |
+| --- | --- | --- |
+| `www` | CNAME | `sudarshan-portfolio-1vmk.onrender.com` |
+| `@` | ALIAS/ANAME | `sudarshan-portfolio-1vmk.onrender.com` |
+
+If your provider does not support ALIAS/ANAME records at the root, use an A record for `@` pointing to `216.24.57.1`. Remove any AAAA records. Once DNS has propagated, verify the domain in Render; Render will provision HTTPS automatically.
