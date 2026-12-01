@@ -1,37 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect, useRef } from "react";
-import lenis from "lenis";
+import { useRef } from "react";
 import { HeroScene } from "@/components/hero-scene";
 import { education, experience, projects, skills } from "@/lib/content";
-
-function useLenis() {
-  useEffect(() => {
-    const lenisInstance = new lenis({
-      duration: 1.25,
-      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 2,
-      wheelMultiplier: 0.8,
-      anchors: true,
-    });
-
-    let rafId = 0;
-
-    function raf(time: number) {
-      lenisInstance.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-
-    rafId = requestAnimationFrame(raf);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      lenisInstance.destroy();
-    };
-  }, []);
-}
 
 /* Soft rounded minimal SVG icons */
 function IconArrowUpRight({ className = "size-4" }: { className?: string }) {
@@ -171,7 +143,6 @@ const opsSkills = [
 ];
 
 export function SiteShell() {
-  useLenis();
   const containerRef = useRef<HTMLElement>(null);
 
   return (

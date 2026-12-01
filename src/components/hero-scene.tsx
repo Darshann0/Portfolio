@@ -414,23 +414,26 @@ function GargantuaBlackHole() {
 function InteractiveSubNode({
   sub,
   cluster,
+  glowTexture,
   isZoomed,
   clusterHovered,
   onSubHover,
 }: {
   sub: SubNode;
   cluster: ClusterConfig;
+  glowTexture: THREE.CanvasTexture | null;
   isZoomed: boolean;
   clusterHovered: boolean;
   onSubHover: (hovered: boolean) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const meshRef = useRef<THREE.Mesh>(null);
+  const glowRef = useRef<THREE.Sprite>(null);
 
   const active = hovered || isZoomed || clusterHovered;
   const idleColor = useMemo(() => new THREE.Color("#443d35"), []);
   const accentColor = useMemo(() => new THREE.Color(cluster.accent), [cluster.accent]);
-  const whiteColor = useMemo(() => new THREE.Color("#fff5e6"), []);
+  const whiteColor = useMemo(() => new THREE.Color("#fff7ed"), []);
 
   const setHover = (v: boolean) => {
     setHovered(v);
@@ -443,15 +446,21 @@ function InteractiveSubNode({
   useFrame((_, delta) => {
     const k = Math.min(1, delta * 10);
     if (meshRef.current) {
-      const targetScale = hovered ? 1.65 : isZoomed ? 1.25 : 1;
+      const targetScale = hovered ? 1.75 : isZoomed ? 1.25 : 1;
       meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), k);
       const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
       mat.color.lerp(hovered ? whiteColor : active ? accentColor : idleColor, k);
       mat.emissiveIntensity = THREE.MathUtils.lerp(
         mat.emissiveIntensity,
-        hovered ? 1.1 : active ? 0.32 : 0.06,
+        hovered ? 2.6 : active ? 0.85 : 0.08,
         k,
       );
+    }
+    if (glowRef.current) {
+      const s = hovered ? sub.size * 11 : active ? sub.size * 5.5 : sub.size * 2;
+      glowRef.current.scale.lerp(new THREE.Vector3(s, s, 1), k);
+      const mat = glowRef.current.material as THREE.SpriteMaterial;
+      mat.opacity = THREE.MathUtils.lerp(mat.opacity, hovered ? 0.92 : active ? 0.35 : 0, k);
     }
   });
 
@@ -466,6 +475,18 @@ function InteractiveSubNode({
 
   return (
     <group position={[Math.cos(sub.angle) * sub.dist, Math.sin(sub.angle) * sub.dist, sub.z]}>
+      {glowTexture && (
+        <sprite ref={glowRef} scale={[sub.size * 2, sub.size * 2, 1]}>
+          <spriteMaterial
+            map={glowTexture}
+            color={cluster.accent}
+            transparent
+            opacity={0}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
+      )}
       {/* True 3D shaded sphere (no Saturn rings) */}
       <mesh
         ref={meshRef}
@@ -599,11 +620,11 @@ function ConstellationCluster({
       linePts.push(origin, new THREE.Vector3(Math.cos(s.angle) * s.dist, Math.sin(s.angle) * s.dist, s.z));
     });
 
-    for (let i = 0; i < 22; i += 1) {
+    for (let i = 0; i < 34; i += 1) {
       const a = seededUnit(seed * 71 + i * 3.1) * Math.PI * 2;
-      const d = 0.16 + Math.pow(seededUnit(seed * 83 + i * 5.3), 0.75) * 0.42;
-      const v = new THREE.Vector3(Math.cos(a) * d * 1.18, Math.sin(a) * d * 0.85, (seededUnit(seed * 97 + i) - 0.5) * 0.14);
-      amb.push({ pos: v, scale: 0.012 + seededUnit(seed * 101 + i) * 0.012 });
+      const d = 0.14 + Math.pow(seededUnit(seed * 83 + i * 5.3), 0.72) * 0.48;
+      const v = new THREE.Vector3(Math.cos(a) * d * 1.22, Math.sin(a) * d * 0.88, (seededUnit(seed * 97 + i) - 0.5) * 0.16);
+      amb.push({ pos: v, scale: 0.01 + seededUnit(seed * 101 + i) * 0.015 });
       if (i % 3 === 0) linePts.push(origin, v);
     }
 
@@ -645,15 +666,15 @@ function ConstellationCluster({
       orbRef.current.scale.lerp(new THREE.Vector3(s, s, s), k);
     }
     if (haloRef.current) {
-      const s = highlighted ? 0.72 : 0.34;
+      const s = highlighted ? 1.18 : 0.38;
       haloRef.current.scale.lerp(new THREE.Vector3(s, s, 1), k);
       const mat = haloRef.current.material as THREE.SpriteMaterial;
-      mat.opacity = THREE.MathUtils.lerp(mat.opacity, highlighted ? 0.5 : 0.16, k);
+      mat.opacity = THREE.MathUtils.lerp(mat.opacity, highlighted ? 0.88 : 0.18, k);
     }
     if (spokeMatRef.current) {
       spokeMatRef.current.opacity = THREE.MathUtils.lerp(
         spokeMatRef.current.opacity,
-        isZoomed ? 0.45 : hovered ? 0.32 : 0.07,
+        isZoomed ? 0.52 : hovered ? 0.44 : 0.07,
         k,
       );
     }
@@ -661,7 +682,7 @@ function ConstellationCluster({
       ambientMatRef.current.color.lerp(highlighted ? accentColor : idleColor, k);
       ambientMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
         ambientMatRef.current.emissiveIntensity,
-        highlighted ? 0.25 : 0.04,
+        highlighted ? 0.78 : 0.05,
         k,
       );
       ambientMatRef.current.opacity = THREE.MathUtils.lerp(
@@ -727,6 +748,7 @@ function ConstellationCluster({
             key={sub.id}
             sub={sub}
             cluster={cluster}
+            glowTexture={glowTexture}
             isZoomed={isZoomed}
             clusterHovered={centerHovered}
             onSubHover={(h) => setSubHoveredCount((c) => Math.max(0, c + (h ? 1 : -1)))}
@@ -781,9 +803,9 @@ function ConstellationCluster({
       >
         <sphereGeometry args={[0.078, 32, 32]} />
         <meshPhysicalMaterial
-          color={centerHovered ? "#fff5e6" : "#261f18"}
+          color={centerHovered ? "#fff7ed" : "#261f18"}
           emissive={cluster.accent}
-          emissiveIntensity={highlighted ? 0.55 : 0.22}
+          emissiveIntensity={centerHovered ? 2.4 : highlighted ? 1.15 : 0.25}
           metalness={0.42}
           roughness={0.18}
           clearcoat={1}
@@ -879,6 +901,54 @@ function OrbitalPath({
           />
         ))}
       </group>
+    </group>
+  );
+}
+
+function AmbientOrbitalSpheres() {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const count = 58;
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  const orbs = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        radius: 1.9 + seededUnit(i * 17 + 3) * 3.15,
+        angle: seededUnit(i * 29 + 7) * Math.PI * 2,
+        speed: (0.018 + seededUnit(i * 41 + 11) * 0.045) * (i % 2 === 0 ? 1 : -1),
+        yOffset: (seededUnit(i * 53 + 13) - 0.5) * 0.65,
+        size: 0.016 + Math.pow(seededUnit(i * 67 + 19), 2.1) * 0.036,
+      })),
+    [],
+  );
+
+  useFrame((state) => {
+    if (!meshRef.current) return;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < count; i += 1) {
+      const o = orbs[i];
+      const a = o.angle + t * o.speed;
+      dummy.position.set(Math.cos(a) * o.radius, Math.sin(a) * o.radius, o.yOffset);
+      dummy.scale.setScalar(o.size);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
+    }
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group rotation={[1.32, 0.1, -0.12]}>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, count]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial
+          color="#4b4034"
+          emissive="#c47f2a"
+          emissiveIntensity={0.1}
+          metalness={0.45}
+          roughness={0.24}
+          clearcoat={0.85}
+        />
+      </instancedMesh>
     </group>
   );
 }
@@ -1026,6 +1096,7 @@ function OrbitalSystem({
       <Starfield glowTexture={glowTexture} />
       <group ref={parallaxGroupRef} position={[0, isWide ? -0.04 : -0.32, 0]} scale={scale}>
         <GargantuaBlackHole />
+        <AmbientOrbitalSpheres />
         {ambientRings.map((ring) => (
           <mesh key={ring.radius} rotation={ring.tilt}>
             <torusGeometry args={[ring.radius, 0.0022, 8, 220]} />
@@ -1062,7 +1133,20 @@ function OrbitalSystem({
 export function HeroScene() {
   const [zoomedClusterId, setZoomedClusterId] = useState<string | null>(null);
   const [zoomTarget, setZoomTarget] = useState<THREE.Vector3 | null>(null);
+  const [inView, setInView] = useState(true);
+  const containerRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const resetZoom = useCallback(() => {
     setZoomedClusterId(null);
@@ -1081,6 +1165,7 @@ export function HeroScene() {
 
   return (
     <div
+      ref={containerRef}
       className="absolute inset-0 h-full w-full"
       onPointerMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -1093,6 +1178,7 @@ export function HeroScene() {
       }}
     >
       <Canvas
+        frameloop={inView ? "always" : "never"}
         camera={{ position: [0, 0.55, 7.6], fov: 44 }}
         dpr={[1, 2]}
         onPointerMissed={() => {
