@@ -32,14 +32,14 @@ type ClusterConfig = {
 };
 
 const orbitalPaths = [
-  { radius: 2.55, tilt: [1.34, 0.14, -0.14] as [number, number, number], speed: 0.06, color: "#f5d399", opacity: 0.17 },
-  { radius: 3.4, tilt: [1.26, -0.12, 0.08] as [number, number, number], speed: -0.042, color: "#e8a246", opacity: 0.14 },
-  { radius: 4.2, tilt: [1.38, 0.18, -0.1] as [number, number, number], speed: 0.028, color: "#d97706", opacity: 0.11 },
+  { radius: 2.55, tilt: [1.34, 0.14, -0.14] as [number, number, number], speed: 0.058, color: "#f5d399", opacity: 0.16 },
+  { radius: 3.4, tilt: [1.26, -0.12, 0.08] as [number, number, number], speed: -0.04, color: "#e8a246", opacity: 0.13 },
+  { radius: 4.2, tilt: [1.38, 0.18, -0.1] as [number, number, number], speed: 0.026, color: "#d97706", opacity: 0.1 },
 ];
 
 const ambientRings = [
-  { radius: 2.08, tilt: [1.34, 0.12, -0.15] as [number, number, number], opacity: 0.1, color: "#fde68a" },
-  { radius: 4.9, tilt: [1.3, 0.05, -0.06] as [number, number, number], opacity: 0.06, color: "#e8a246" },
+  { radius: 2.08, tilt: [1.34, 0.12, -0.15] as [number, number, number], opacity: 0.09, color: "#fde68a" },
+  { radius: 4.9, tilt: [1.3, 0.05, -0.06] as [number, number, number], opacity: 0.055, color: "#e8a246" },
 ];
 
 const clusters: ClusterConfig[] = [
@@ -177,7 +177,7 @@ function createSoftGlowTexture() {
   return texture;
 }
 
-/* Lightweight single-pass volumetric raymarched Gargantua Black Hole shader */
+/* Single-pass raymarched Gargantua Black Hole with gravitational starlight lensing */
 const blackHoleVertex = `
   varying vec3 vLocalPos;
   void main() {
@@ -195,6 +195,12 @@ const blackHoleFragment = `
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
+  }
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
   }
 
   float noise(vec2 p) {
@@ -225,18 +231,42 @@ const blackHoleFragment = `
     return mat2(c, -s, s, c);
   }
 
+  // Procedural starfield sampled along gravitationally bent ray direction
+  vec3 lensedStarfield(vec3 dir, float deflection) {
+    vec3 col = vec3(0.0);
+    // Two star layers for crisp Einstein arcs near the photon sphere
+    for (int layer = 0; layer < 2; layer++) {
+      float scale = layer == 0 ? 42.0 : 88.0;
+      vec3 p = dir * scale;
+      vec3 id = floor(p);
+      vec3 f = fract(p) - 0.5;
+      float rnd = hash31(id + float(layer) * 19.3);
+      if (rnd > 0.965) {
+        vec3 offset = (vec3(hash31(id * 1.7), hash31(id * 2.3), hash31(id * 3.1)) - 0.5) * 0.55;
+        float d = length(f - offset);
+        float star = smoothstep(0.18, 0.0, d) * smoothstep(0.965, 1.0, rnd);
+        vec3 starCol = mix(vec3(0.85, 0.9, 1.0), vec3(1.0, 0.86, 0.62), hash31(id * 5.1));
+        col += starCol * star * (1.2 + deflection * 2.4);
+      }
+    }
+    // Subtle warm lensed cosmic dust band
+    float dust = fbm(vec2(atan(dir.z, dir.x) * 3.0, dir.y * 5.0));
+    col += vec3(0.28, 0.16, 0.07) * pow(dust, 3.0) * deflection * 1.4;
+    return col;
+  }
+
   void main() {
     vec3 ro = uLocalCam;
     vec3 rd = normalize(vLocalPos - uLocalCam);
 
-    // Slight cinematic tilt of the accretion plane
+    // Cinematic tilt of the accretion plane
     ro.yz = rot2(0.24) * ro.yz;
     rd.yz = rot2(0.24) * rd.yz;
     ro.xy = rot2(-0.14) * ro.xy;
     rd.xy = rot2(-0.14) * rd.xy;
 
-    // Intersect ray with bounding sphere R = 2.85
-    float R = 2.85;
+    // Bounding sphere R = 3.1
+    float R = 3.1;
     float b = dot(ro, rd);
     float c = dot(ro, ro) - R * R;
     float disc = b * b - c;
@@ -249,6 +279,7 @@ const blackHoleFragment = `
 
     vec3 p = ro + rd * tNear;
     vec3 vel = rd;
+    vec3 initRd = rd;
 
     vec3 glow = vec3(0.0);
     float hitHorizon = 0.0;
@@ -267,23 +298,22 @@ const blackHoleFragment = `
         break;
       }
 
-      // Adaptive step size: fine near horizon & disk plane, larger outside
       float dt = clamp(r * 0.11, 0.032, 0.18);
       dt = min(dt, max(0.025, abs(p.y) * 0.45 + 0.028));
 
       // Relativistic gravitational light bending
       float r2 = r * r + 0.004;
-      vec3 grav = -p * (0.44 / (r2 * r));
+      vec3 grav = -p * (0.45 / (r2 * r));
       vel = normalize(vel + grav * dt);
 
       vec3 nextP = p + vel * dt;
 
-      // Volumetric accretion disk sampling around y = 0
+      // Volumetric accretion disk around y = 0
       float radial = length(p.xz);
-      float diskHalfH = mix(0.045, 0.14, clamp((radial - 0.75) / 1.8, 0.0, 1.0));
-      if (radial > 0.68 && radial < 2.65 && abs(p.y) < diskHalfH * 2.4) {
+      float diskHalfH = mix(0.045, 0.14, clamp((radial - 0.75) / 1.85, 0.0, 1.0));
+      if (radial > 0.68 && radial < 2.75 && abs(p.y) < diskHalfH * 2.4) {
         float vertical = exp(-(p.y * p.y) / (diskHalfH * diskHalfH * 0.65));
-        float normR = clamp((radial - 0.68) / (2.65 - 0.68), 0.0, 1.0);
+        float normR = clamp((radial - 0.68) / (2.75 - 0.68), 0.0, 1.0);
         float radialEnv = smoothstep(0.0, 0.07, normR) * pow(1.0 - normR, 1.85);
 
         float ang = atan(p.z, p.x);
@@ -292,7 +322,7 @@ const blackHoleFragment = `
         float rings = 0.62 + 0.38 * sin(normR * 28.0 - swirl * 1.5 + turb * 4.0);
         float density = vertical * radialEnv * (0.35 + 0.65 * turb * rings);
 
-        // Relativistic Doppler beaming (approaching side hotter & brighter)
+        // Relativistic Doppler beaming
         vec3 tangent = normalize(vec3(-p.z, 0.0, p.x));
         float doppler = 0.68 + 0.56 * clamp(dot(tangent, -rd), -1.0, 1.0);
 
@@ -307,29 +337,33 @@ const blackHoleFragment = `
         glow += diskCol * density * doppler * dt * 4.8;
       }
 
-      // Razor-sharp photon sphere glow right outside the event horizon
+      // Photon sphere glow
       float photonBand = exp(-abs(r - 0.62) * 26.0);
       glow += vec3(1.0, 0.84, 0.58) * photonBand * dt * 1.15;
 
       p = nextP;
     }
 
-    // Subtle secondary grazing Einstein ring
-    float einstein = exp(-abs(minR - 0.61) * 18.0) * (1.0 - hitHorizon);
-    glow += vec3(1.0, 0.9, 0.72) * einstein * 0.55;
+    // Measure actual gravitational light deflection for background lensing
+    float deflection = clamp(length(vel - initRd) * 1.4, 0.0, 1.5);
+    float edgeFade = smoothstep(R, 1.65, minR);
 
-    // Filmic soft shoulder
-    vec3 color = vec3(1.0) - exp(-glow * 1.25);
-
-    // Event horizon silhouette occludes background while glow blends seamlessly
-    float lum = max(color.r, max(color.g, color.b));
-    float alpha = clamp(hitHorizon + smoothstep(0.015, 0.65, lum), 0.0, 1.0);
-
-    // Dark obsidian core fill when hitting horizon
-    vec3 finalCol = mix(vec3(0.012, 0.012, 0.018), color, clamp(lum * 1.35, 0.0, 1.0));
-    if (hitHorizon < 0.5) {
-      finalCol = color;
+    if (hitHorizon < 0.5 && deflection > 0.04) {
+      vec3 bentStars = lensedStarfield(vel, deflection);
+      glow += bentStars * edgeFade;
     }
+
+    // Grazing Einstein ring shimmer
+    float einstein = exp(-abs(minR - 0.61) * 18.0) * (1.0 - hitHorizon);
+    glow += vec3(1.0, 0.9, 0.72) * einstein * 0.58;
+
+    vec3 color = vec3(1.0) - exp(-glow * 1.25);
+    float lum = max(color.r, max(color.g, color.b));
+    float alpha = clamp(hitHorizon + smoothstep(0.012, 0.62, lum), 0.0, 1.0);
+
+    vec3 finalCol = hitHorizon > 0.5
+      ? mix(vec3(0.01, 0.01, 0.016), color, clamp(lum * 1.35, 0.0, 1.0))
+      : color;
 
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(finalCol, alpha);
@@ -358,18 +392,22 @@ function GargantuaBlackHole() {
   });
 
   return (
-    <mesh ref={meshRef} renderOrder={2}>
-      <sphereGeometry args={[2.85, 36, 36]} />
-      <shaderMaterial
-        ref={matRef}
-        uniforms={uniforms}
-        vertexShader={blackHoleVertex}
-        fragmentShader={blackHoleFragment}
-        side={THREE.BackSide}
-        transparent
-        depthWrite={false}
-      />
-    </mesh>
+    <group>
+      {/* Black hole's accretion disk illuminates every surrounding 3D sphere */}
+      <pointLight position={[0, 0, 0]} intensity={9.5} color="#f5b864" distance={14} decay={1.6} />
+      <mesh ref={meshRef} renderOrder={2}>
+        <sphereGeometry args={[3.1, 40, 40]} />
+        <shaderMaterial
+          ref={matRef}
+          uniforms={uniforms}
+          vertexShader={blackHoleVertex}
+          fragmentShader={blackHoleFragment}
+          side={THREE.BackSide}
+          transparent
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -388,12 +426,11 @@ function InteractiveSubNode({
 }) {
   const [hovered, setHovered] = useState(false);
   const meshRef = useRef<THREE.Mesh>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
 
   const active = hovered || isZoomed || clusterHovered;
-  const idleColor = useMemo(() => new THREE.Color("#9e9588"), []);
+  const idleColor = useMemo(() => new THREE.Color("#443d35"), []);
   const accentColor = useMemo(() => new THREE.Color(cluster.accent), [cluster.accent]);
-  const whiteColor = useMemo(() => new THREE.Color("#fff7ed"), []);
+  const whiteColor = useMemo(() => new THREE.Color("#fff5e6"), []);
 
   const setHover = (v: boolean) => {
     setHovered(v);
@@ -406,15 +443,15 @@ function InteractiveSubNode({
   useFrame((_, delta) => {
     const k = Math.min(1, delta * 10);
     if (meshRef.current) {
-      const targetScale = hovered ? 1.8 : isZoomed ? 1.35 : 1;
+      const targetScale = hovered ? 1.65 : isZoomed ? 1.25 : 1;
       meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), k);
-      const mat = meshRef.current.material as THREE.MeshBasicMaterial;
+      const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
       mat.color.lerp(hovered ? whiteColor : active ? accentColor : idleColor, k);
-      mat.opacity = THREE.MathUtils.lerp(mat.opacity, hovered ? 1 : active ? 0.92 : 0.44, k);
-    }
-    if (ringRef.current) {
-      const mat = ringRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = THREE.MathUtils.lerp(mat.opacity, hovered ? 0.95 : isZoomed ? 0.35 : 0, k);
+      mat.emissiveIntensity = THREE.MathUtils.lerp(
+        mat.emissiveIntensity,
+        hovered ? 1.1 : active ? 0.32 : 0.06,
+        k,
+      );
     }
   });
 
@@ -429,11 +466,7 @@ function InteractiveSubNode({
 
   return (
     <group position={[Math.cos(sub.angle) * sub.dist, Math.sin(sub.angle) * sub.dist, sub.z]}>
-      <mesh ref={ringRef}>
-        <ringGeometry args={[sub.size * 1.45, sub.size * 1.9, 24]} />
-        <meshBasicMaterial color={cluster.accent} transparent opacity={0} side={THREE.DoubleSide} />
-      </mesh>
-
+      {/* True 3D shaded sphere (no Saturn rings) */}
       <mesh
         ref={meshRef}
         onPointerOver={(e) => {
@@ -449,20 +482,27 @@ function InteractiveSubNode({
           navigate();
         }}
       >
-        <sphereGeometry args={[sub.size, 14, 14]} />
-        <meshBasicMaterial color="#9e9588" transparent opacity={0.44} />
+        <sphereGeometry args={[sub.size, 28, 28]} />
+        <meshPhysicalMaterial
+          color="#443d35"
+          emissive={cluster.accent}
+          emissiveIntensity={0.06}
+          metalness={0.35}
+          roughness={0.24}
+          clearcoat={0.85}
+          clearcoatRoughness={0.14}
+        />
       </mesh>
 
-      {/* Screen-space label when zoomed in, plus compact tooltip on hover */}
       {(isZoomed || hovered) && (
         <Html center zIndexRange={[30, 10]} style={{ pointerEvents: "none" }}>
           <div className="relative">
             {isZoomed && (
               <span
                 className={`whitespace-nowrap pl-4 font-sans text-[11px] font-medium tracking-tight transition-colors ${
-                  hovered ? "text-white" : "text-[#e7e2d8]/85"
+                  hovered ? "text-white" : "text-[#e7e2d8]/88"
                 }`}
-                style={{ textShadow: "0 1px 8px rgba(0,0,0,0.9)" }}
+                style={{ textShadow: "0 1px 8px rgba(0,0,0,0.95)" }}
               >
                 {sub.label}
               </span>
@@ -483,8 +523,8 @@ function InteractiveSubNode({
                   </span>
                   <span className="text-[#716b62]">{sub.metric}</span>
                 </div>
-                <div className="mt-1 text-[12px] font-medium text-[#f5f2eb]">{sub.label}</div>
-                <div className="mt-1 text-[10.5px] leading-snug text-[#a19b90]">{sub.detail}</div>
+                <div className="mt-1 font-serif text-[14px] text-[#f5f2eb]">{sub.label}</div>
+                <div className="mt-0.5 text-[11px] leading-snug text-[#a19b90]">{sub.detail}</div>
               </div>
             )}
           </div>
@@ -520,7 +560,7 @@ function ConstellationCluster({
   const orbRef = useRef<THREE.Mesh>(null);
   const haloRef = useRef<THREE.Sprite>(null);
   const spokeMatRef = useRef<THREE.LineBasicMaterial>(null);
-  const ambientMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const ambientMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const ambientInstRef = useRef<THREE.InstancedMesh>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didLongPressRef = useRef(false);
@@ -533,12 +573,11 @@ function ConstellationCluster({
     [cluster.phase, radius],
   );
 
-  // Build interactive sub-nodes + ambient filler dots
   const { subNodes, ambientDots, spokeGeometry } = useMemo(() => {
     const subs: SubNode[] = cluster.items.map((item, idx) => {
       const baseAngle = (idx / cluster.items.length) * Math.PI * 2 + seededUnit(seed * 13 + idx) * 0.45;
-      const dist = 0.24 + seededUnit(seed * 29 + idx * 5) * 0.26;
-      const z = (seededUnit(seed * 41 + idx * 7) - 0.5) * 0.1;
+      const dist = 0.25 + seededUnit(seed * 29 + idx * 5) * 0.25;
+      const z = (seededUnit(seed * 41 + idx * 7) - 0.5) * 0.14;
       return {
         id: `${cluster.id}-${idx}`,
         label: item.label,
@@ -548,7 +587,7 @@ function ConstellationCluster({
         angle: baseAngle,
         dist,
         z,
-        size: 0.028 + seededUnit(seed * 53 + idx * 3) * 0.012,
+        size: 0.032 + seededUnit(seed * 53 + idx * 3) * 0.012,
       };
     });
 
@@ -560,11 +599,11 @@ function ConstellationCluster({
       linePts.push(origin, new THREE.Vector3(Math.cos(s.angle) * s.dist, Math.sin(s.angle) * s.dist, s.z));
     });
 
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < 22; i += 1) {
       const a = seededUnit(seed * 71 + i * 3.1) * Math.PI * 2;
       const d = 0.16 + Math.pow(seededUnit(seed * 83 + i * 5.3), 0.75) * 0.42;
-      const v = new THREE.Vector3(Math.cos(a) * d * 1.2, Math.sin(a) * d * 0.85, (seededUnit(seed * 97 + i) - 0.5) * 0.12);
-      amb.push({ pos: v, scale: 0.009 + seededUnit(seed * 101 + i) * 0.012 });
+      const v = new THREE.Vector3(Math.cos(a) * d * 1.18, Math.sin(a) * d * 0.85, (seededUnit(seed * 97 + i) - 0.5) * 0.14);
+      amb.push({ pos: v, scale: 0.012 + seededUnit(seed * 101 + i) * 0.012 });
       if (i % 3 === 0) linePts.push(origin, v);
     }
 
@@ -591,38 +630,43 @@ function ConstellationCluster({
     onHoverChange(hovered);
   }, [hovered, onHoverChange]);
 
-  const idleColor = useMemo(() => new THREE.Color("#9e9588"), []);
+  const idleColor = useMemo(() => new THREE.Color("#524a40"), []);
   const accentColor = useMemo(() => new THREE.Color(cluster.accent), [cluster.accent]);
 
   useFrame((_, delta) => {
     const k = Math.min(1, delta * 9);
     if (clusterSpinRef.current) {
-      clusterSpinRef.current.rotation.z += delta * (isZoomed ? 0.04 : hovered ? 0.18 : 0.08);
-      const targetScale = isZoomed ? 1.48 : hovered ? 1.2 : 1;
+      clusterSpinRef.current.rotation.z += delta * (isZoomed ? 0.035 : hovered ? 0.16 : 0.075);
+      const targetScale = isZoomed ? 1.48 : hovered ? 1.18 : 1;
       clusterSpinRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), k);
     }
     if (orbRef.current) {
-      const s = centerHovered ? 1.38 : isZoomed ? 1.25 : 1;
+      const s = centerHovered ? 1.35 : isZoomed ? 1.22 : 1;
       orbRef.current.scale.lerp(new THREE.Vector3(s, s, s), k);
     }
     if (haloRef.current) {
-      const s = highlighted ? 0.86 : 0.38;
+      const s = highlighted ? 0.72 : 0.34;
       haloRef.current.scale.lerp(new THREE.Vector3(s, s, 1), k);
       const mat = haloRef.current.material as THREE.SpriteMaterial;
-      mat.opacity = THREE.MathUtils.lerp(mat.opacity, highlighted ? 0.6 : 0.18, k);
+      mat.opacity = THREE.MathUtils.lerp(mat.opacity, highlighted ? 0.5 : 0.16, k);
     }
     if (spokeMatRef.current) {
       spokeMatRef.current.opacity = THREE.MathUtils.lerp(
         spokeMatRef.current.opacity,
-        isZoomed ? 0.5 : hovered ? 0.36 : 0.08,
+        isZoomed ? 0.45 : hovered ? 0.32 : 0.07,
         k,
       );
     }
     if (ambientMatRef.current) {
       ambientMatRef.current.color.lerp(highlighted ? accentColor : idleColor, k);
+      ambientMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
+        ambientMatRef.current.emissiveIntensity,
+        highlighted ? 0.25 : 0.04,
+        k,
+      );
       ambientMatRef.current.opacity = THREE.MathUtils.lerp(
         ambientMatRef.current.opacity,
-        anyZoomed && !isZoomed ? 0.12 : highlighted ? 0.85 : 0.3,
+        anyZoomed && !isZoomed ? 0.25 : 0.95,
         k,
       );
     }
@@ -658,19 +702,23 @@ function ConstellationCluster({
             ref={spokeMatRef}
             color={cluster.accent}
             transparent
-            opacity={0.08}
+            opacity={0.07}
             depthWrite={false}
           />
         </lineSegments>
 
+        {/* 3D shaded ambient spheres */}
         <instancedMesh ref={ambientInstRef} args={[undefined, undefined, ambientDots.length]}>
-          <sphereGeometry args={[1, 8, 8]} />
-          <meshBasicMaterial
+          <sphereGeometry args={[1, 18, 18]} />
+          <meshStandardMaterial
             ref={ambientMatRef}
-            color="#9e9588"
+            color="#524a40"
+            emissive={cluster.accent}
+            emissiveIntensity={0.04}
+            metalness={0.35}
+            roughness={0.3}
             transparent
-            opacity={0.3}
-            depthWrite={false}
+            opacity={0.95}
           />
         </instancedMesh>
 
@@ -687,28 +735,19 @@ function ConstellationCluster({
       </group>
 
       {glowTexture && (
-        <sprite ref={haloRef} scale={[0.38, 0.38, 1]}>
+        <sprite ref={haloRef} scale={[0.34, 0.34, 1]}>
           <spriteMaterial
             map={glowTexture}
             color={cluster.accent}
             transparent
-            opacity={0.18}
+            opacity={0.16}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
         </sprite>
       )}
 
-      <mesh>
-        <ringGeometry args={[0.095, 0.115, 32]} />
-        <meshBasicMaterial
-          color={cluster.accent}
-          transparent
-          opacity={highlighted ? 0.95 : 0.34}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-
+      {/* Primary 3D glossy shaded sphere hub (no Saturn ring) */}
       <mesh
         ref={orbRef}
         onPointerOver={(e) => {
@@ -740,17 +779,18 @@ function ConstellationCluster({
           }
         }}
       >
-        <sphereGeometry args={[0.068, 24, 24]} />
-        <meshStandardMaterial
-          color={centerHovered ? "#fff7ed" : "#16120e"}
+        <sphereGeometry args={[0.078, 32, 32]} />
+        <meshPhysicalMaterial
+          color={centerHovered ? "#fff5e6" : "#261f18"}
           emissive={cluster.accent}
-          emissiveIntensity={highlighted ? 1.7 : 0.72}
-          metalness={0.6}
-          roughness={0.2}
+          emissiveIntensity={highlighted ? 0.55 : 0.22}
+          metalness={0.42}
+          roughness={0.18}
+          clearcoat={1}
+          clearcoatRoughness={0.1}
         />
       </mesh>
 
-      {/* Compact fixed-size hover card (no distanceFactor scaling) */}
       {centerHovered && (
         <Html center zIndexRange={[35, 10]} style={{ pointerEvents: "none" }}>
           <div className="relative">
@@ -768,7 +808,7 @@ function ConstellationCluster({
                 </span>
                 <span className="text-[#716b62]">{isZoomed ? "Click to open" : "Click / hold"}</span>
               </div>
-              <div className="mt-1 text-[12px] font-medium text-[#f5f2eb]">{cluster.title}</div>
+              <div className="mt-1 font-serif text-[14.5px] text-[#f5f2eb]">{cluster.title}</div>
               <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#fff5e6]/10 pt-2 text-[10px]">
                 <div>
                   <div className="font-mono text-[9px] text-[#716b62]">{cluster.metaLeft[0]}</div>
@@ -822,7 +862,7 @@ function OrbitalPath({
     <group rotation={orbit.tilt}>
       <group ref={orbitGroup}>
         <mesh>
-          <torusGeometry args={[orbit.radius, 0.0034, 8, 220]} />
+          <torusGeometry args={[orbit.radius, 0.0032, 8, 220]} />
           <meshBasicMaterial color={orbit.color} transparent opacity={orbit.opacity} />
         </mesh>
         {orbitClusters.map((cluster, idx) => (
@@ -882,14 +922,17 @@ function Starfield({ glowTexture }: { glowTexture: THREE.CanvasTexture | null })
 function OrbitalSystem({
   zoomedClusterId,
   zoomTarget,
+  mouseRef,
   onSelectCluster,
 }: {
   zoomedClusterId: string | null;
   zoomTarget: THREE.Vector3 | null;
+  mouseRef: React.MutableRefObject<{ x: number; y: number }>;
   onSelectCluster: (id: string, worldPos: THREE.Vector3) => void;
 }) {
   const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
+  const parallaxGroupRef = useRef<THREE.Group>(null);
   const isWide = size.width >= 1024;
   const scale = isWide ? 0.92 : 0.68;
   const glowTexture = useMemo(() => createSoftGlowTexture(), []);
@@ -928,6 +971,33 @@ function OrbitalSystem({
   }, [glowTexture]);
 
   useFrame((_, delta) => {
+    // Smooth pointer-driven parallax tilt & shift across the hero div
+    if (parallaxGroupRef.current) {
+      const mx = zoomedClusterId ? mouseRef.current.x * 0.04 : mouseRef.current.x;
+      const my = zoomedClusterId ? mouseRef.current.y * 0.04 : mouseRef.current.y;
+      const pLerp = Math.min(1, delta * 3.8);
+      parallaxGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+        parallaxGroupRef.current.rotation.y,
+        mx * 0.22,
+        pLerp,
+      );
+      parallaxGroupRef.current.rotation.x = THREE.MathUtils.lerp(
+        parallaxGroupRef.current.rotation.x,
+        -my * 0.14,
+        pLerp,
+      );
+      parallaxGroupRef.current.position.x = THREE.MathUtils.lerp(
+        parallaxGroupRef.current.position.x,
+        mx * 0.18,
+        pLerp,
+      );
+      parallaxGroupRef.current.position.y = THREE.MathUtils.lerp(
+        parallaxGroupRef.current.position.y,
+        (isWide ? -0.04 : -0.32) + my * 0.12,
+        pLerp,
+      );
+    }
+
     if (!controlsRef.current || !isTransitioning.current) return;
     const k = Math.min(1, delta * 5.2);
 
@@ -954,11 +1024,11 @@ function OrbitalSystem({
   return (
     <>
       <Starfield glowTexture={glowTexture} />
-      <group position={[0, isWide ? -0.04 : -0.32, 0]} scale={scale}>
+      <group ref={parallaxGroupRef} position={[0, isWide ? -0.04 : -0.32, 0]} scale={scale}>
         <GargantuaBlackHole />
         {ambientRings.map((ring) => (
           <mesh key={ring.radius} rotation={ring.tilt}>
-            <torusGeometry args={[ring.radius, 0.0024, 8, 220]} />
+            <torusGeometry args={[ring.radius, 0.0022, 8, 220]} />
             <meshBasicMaterial color={ring.color} transparent opacity={ring.opacity} />
           </mesh>
         ))}
@@ -992,6 +1062,7 @@ function OrbitalSystem({
 export function HeroScene() {
   const [zoomedClusterId, setZoomedClusterId] = useState<string | null>(null);
   const [zoomTarget, setZoomTarget] = useState<THREE.Vector3 | null>(null);
+  const mouseRef = useRef({ x: 0, y: 0 });
 
   const resetZoom = useCallback(() => {
     setZoomedClusterId(null);
@@ -1009,7 +1080,18 @@ export function HeroScene() {
   const zoomedCluster = clusters.find((c) => c.id === zoomedClusterId);
 
   return (
-    <div className="absolute inset-0 h-full w-full">
+    <div
+      className="absolute inset-0 h-full w-full"
+      onPointerMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseRef.current.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      }}
+      onPointerLeave={() => {
+        mouseRef.current.x = 0;
+        mouseRef.current.y = 0;
+      }}
+    >
       <Canvas
         camera={{ position: [0, 0.55, 7.6], fov: 44 }}
         dpr={[1, 2]}
@@ -1023,12 +1105,13 @@ export function HeroScene() {
           toneMappingExposure: 1.12,
         }}
       >
-        <ambientLight intensity={0.25} />
-        <pointLight position={[2, 2, 4]} intensity={2.1} color="#f5d399" distance={14} />
-        <pointLight position={[-3, -2, 3]} intensity={1.1} color="#b45309" distance={14} />
+        <ambientLight intensity={0.2} />
+        <directionalLight position={[6, 5, 6]} intensity={1.35} color="#fff2dc" />
+        <directionalLight position={[-6, -3, -4]} intensity={0.45} color="#7c4a1d" />
         <OrbitalSystem
           zoomedClusterId={zoomedClusterId}
           zoomTarget={zoomTarget}
+          mouseRef={mouseRef}
           onSelectCluster={(id, worldPos) => {
             setZoomedClusterId(id);
             setZoomTarget(worldPos.clone());
@@ -1036,7 +1119,6 @@ export function HeroScene() {
         />
       </Canvas>
 
-      {/* Seamless atmospheric fades */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_72%_50%,_rgba(232,162,70,0.065),_transparent_52%)]" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#050507] to-transparent" />
       <div
