@@ -260,14 +260,14 @@ const blackHoleFragment = `
     vec3 ro = uLocalCam;
     vec3 rd = normalize(vLocalPos - uLocalCam);
 
-    // Cinematic tilt of the accretion plane
-    ro.yz = rot2(0.24) * ro.yz;
-    rd.yz = rot2(0.24) * rd.yz;
-    ro.xy = rot2(-0.14) * ro.xy;
-    rd.xy = rot2(-0.14) * rd.xy;
+    // Cinematic Gargantua tilt of the accretion plane
+    ro.yz = rot2(0.16) * ro.yz;
+    rd.yz = rot2(0.16) * rd.yz;
+    ro.xy = rot2(-0.22) * ro.xy;
+    rd.xy = rot2(-0.22) * rd.xy;
 
-    // Bounding sphere R = 3.1
-    float R = 3.1;
+    // Bounding sphere R = 3.2
+    float R = 3.2;
     float b = dot(ro, rd);
     float c = dot(ro, ro) - R * R;
     float disc = b * b - c;
@@ -282,12 +282,20 @@ const blackHoleFragment = `
     vec3 vel = rd;
     vec3 initRd = rd;
 
+    // Exact General Relativity Schwarzschild geodesic parameters
+    float rs = 0.31;
+    float horizonR = rs * 1.05;
+    float diskIn = 0.68;
+    float diskOut = 2.75;
+
+    vec3 hVec = cross(p, vel);
+    float h2 = dot(hVec, hVec);
+
     vec3 glow = vec3(0.0);
     float hitHorizon = 0.0;
     float minR = 10.0;
-    float horizonR = 0.56;
 
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < 64; i++) {
       float r = length(p);
       minR = min(minR, r);
 
@@ -299,68 +307,85 @@ const blackHoleFragment = `
         break;
       }
 
-      float dt = clamp(r * 0.11, 0.032, 0.18);
-      dt = min(dt, max(0.025, abs(p.y) * 0.45 + 0.028));
+      // Adaptive step: ultra-fine near photon sphere & disk, fast outside
+      float dt = clamp(r * 0.095, 0.024, 0.16);
+      dt = min(dt, max(0.02, abs(p.y) * 0.42 + 0.022));
 
-      // Relativistic gravitational light bending
-      float r2 = r * r + 0.004;
-      vec3 grav = -p * (0.45 / (r2 * r));
-      vel = normalize(vel + grav * dt);
-
+      // Exact GR null geodesic bending: a = -1.5 * rs * h^2 * p / r^5
+      float r2 = r * r + 0.0005;
+      vec3 acc = -1.5 * rs * h2 * p / (r2 * r2 * r);
+      vel = normalize(vel + acc * dt);
       vec3 nextP = p + vel * dt;
 
-      // Volumetric accretion disk around y = 0
-      float radial = length(p.xz);
-      float diskHalfH = mix(0.045, 0.14, clamp((radial - 0.75) / 1.85, 0.0, 1.0));
-      if (radial > 0.68 && radial < 2.75 && abs(p.y) < diskHalfH * 2.4) {
-        float vertical = exp(-(p.y * p.y) / (diskHalfH * diskHalfH * 0.65));
-        float normR = clamp((radial - 0.68) / (2.75 - 0.68), 0.0, 1.0);
-        float radialEnv = smoothstep(0.0, 0.07, normR) * pow(1.0 - normR, 1.85);
+      // Exact crossing of the accretion disk plane (y = 0) captures front + lensed upper/lower arches
+      if ((p.y > 0.0 && nextP.y <= 0.0) || (p.y < 0.0 && nextP.y >= 0.0)) {
+        float frac = abs(p.y) / max(abs(p.y - nextP.y), 0.0001);
+        vec3 hitP = mix(p, nextP, frac);
+        float radial = length(hitP.xz);
 
-        float ang = atan(p.z, p.x);
-        float swirl = ang + 3.8 / (radial + 0.22) - uTime * 0.48;
-        float turb = fbm(vec2(normR * 7.5 - uTime * 0.12, swirl * 2.2));
-        float rings = 0.62 + 0.38 * sin(normR * 28.0 - swirl * 1.5 + turb * 4.0);
-        float density = vertical * radialEnv * (0.35 + 0.65 * turb * rings);
+        if (radial > diskIn && radial < diskOut) {
+          float normR = clamp((radial - diskIn) / (diskOut - diskIn), 0.0, 1.0);
+          float radialEnv = smoothstep(0.0, 0.06, normR) * pow(1.0 - normR, 1.45);
 
-        // Relativistic Doppler beaming
-        vec3 tangent = normalize(vec3(-p.z, 0.0, p.x));
-        float doppler = 0.68 + 0.56 * clamp(dot(tangent, -rd), -1.0, 1.0);
+          float ang = atan(hitP.z, hitP.x);
+          float swirl = ang + 4.4 / (radial + 0.25) - uTime * 0.52;
+          float turb = fbm(vec2(normR * 8.5 - uTime * 0.14, swirl * 2.4));
+          float rings = 0.58 + 0.42 * sin(normR * 34.0 - swirl * 1.4 + turb * 4.2);
+          float density = radialEnv * (0.42 + 0.68 * turb * rings);
 
-        float hotInner = exp(-normR * 6.5);
-        vec3 deepCopper = mix(vec3(0.55, 0.16, 0.03), vec3(0.38, 0.14, 0.03), uLightMode);
-        vec3 moltenAmber = mix(vec3(0.95, 0.58, 0.18), vec3(0.76, 0.36, 0.06), uLightMode);
-        vec3 whiteGold = mix(vec3(1.0, 0.94, 0.82), vec3(0.96, 0.72, 0.36), uLightMode);
+          // Relativistic Doppler beaming (approaching side hotter & brighter)
+          vec3 tangent = normalize(vec3(-hitP.z, 0.0, hitP.x));
+          float doppler = 0.65 + 0.65 * clamp(dot(tangent, -initRd), -1.0, 1.0);
 
-        vec3 diskCol = mix(deepCopper, moltenAmber, smoothstep(0.08, 0.72, turb * (1.0 - normR * 0.4)));
-        diskCol = mix(diskCol, whiteGold, clamp(hotInner * 1.2 + smoothstep(0.68, 0.95, turb * doppler) * 0.45, 0.0, 1.0));
+          float hotInner = exp(-normR * 5.2);
+          vec3 deepCopper = mix(vec3(0.55, 0.15, 0.03), vec3(0.42, 0.14, 0.03), uLightMode);
+          vec3 moltenAmber = mix(vec3(0.96, 0.56, 0.16), vec3(0.84, 0.42, 0.08), uLightMode);
+          vec3 whiteGold = mix(vec3(1.0, 0.96, 0.86), vec3(1.0, 0.84, 0.52), uLightMode);
 
-        glow += diskCol * density * doppler * dt * 4.8;
+          vec3 diskCol = mix(deepCopper, moltenAmber, smoothstep(0.06, 0.72, turb * (1.0 - normR * 0.35)));
+          diskCol = mix(diskCol, whiteGold, clamp(hotInner * 1.15 + smoothstep(0.62, 0.95, turb * doppler) * 0.55, 0.0, 1.0));
+
+          glow += diskCol * density * doppler * 1.45;
+        }
       }
 
-      // Photon sphere glow
-      float photonBand = exp(-abs(r - 0.62) * 26.0);
-      vec3 photonCol = mix(vec3(1.0, 0.84, 0.58), vec3(0.82, 0.42, 0.08), uLightMode);
-      glow += photonCol * photonBand * dt * 1.15;
+      // Soft volumetric corona haze along the disk plane for cinematic thickness
+      float radial = length(p.xz);
+      float diskHalfH = mix(0.04, 0.16, clamp((radial - diskIn) / 1.9, 0.0, 1.0));
+      if (radial > diskIn && radial < diskOut && abs(p.y) < diskHalfH * 2.2) {
+        float vertical = exp(-(p.y * p.y) / (diskHalfH * diskHalfH * 0.6));
+        float normR = clamp((radial - diskIn) / (diskOut - diskIn), 0.0, 1.0);
+        float env = vertical * smoothstep(0.0, 0.08, normR) * pow(1.0 - normR, 1.9);
+        float ang = atan(p.z, p.x);
+        float turb = fbm(vec2(normR * 6.0 - uTime * 0.1, ang * 2.0 + 3.2 / (radial + 0.3) - uTime * 0.45));
+        vec3 hazeCol = mix(vec3(0.85, 0.42, 0.1), vec3(1.0, 0.9, 0.72), exp(-normR * 5.0));
+        glow += hazeCol * env * (0.4 + 0.6 * turb) * dt * 2.2;
+      }
+
+      // Crisp inner photon sphere ring right at r = 1.5 * rs
+      float photonR = rs * 1.52;
+      float photonBand = exp(-abs(r - photonR) * 32.0);
+      vec3 photonCol = mix(vec3(1.0, 0.9, 0.72), vec3(0.95, 0.58, 0.16), uLightMode);
+      glow += photonCol * photonBand * dt * 1.35;
 
       p = nextP;
     }
 
     // Measure actual gravitational light deflection for background lensing
-    float deflection = clamp(length(vel - initRd) * 1.4, 0.0, 1.5);
-    float edgeFade = smoothstep(R, 1.65, minR);
+    float deflection = clamp(length(vel - initRd) * 1.3, 0.0, 1.8);
+    float edgeFade = smoothstep(R, 1.5, minR);
 
-    if (hitHorizon < 0.5 && deflection > 0.04 && uLightMode < 0.5) {
+    if (hitHorizon < 0.5 && deflection > 0.05 && uLightMode < 0.5) {
       vec3 bentStars = lensedStarfield(vel, deflection);
       glow += bentStars * edgeFade;
     }
 
     // Grazing Einstein ring shimmer
-    float einstein = exp(-abs(minR - 0.61) * 18.0) * (1.0 - hitHorizon);
-    vec3 einsteinCol = mix(vec3(1.0, 0.9, 0.72), vec3(0.78, 0.38, 0.08), uLightMode);
-    glow += einsteinCol * einstein * 0.58;
+    float einstein = exp(-abs(minR - rs * 1.55) * 20.0) * (1.0 - hitHorizon);
+    vec3 einsteinCol = mix(vec3(1.0, 0.92, 0.76), vec3(0.9, 0.52, 0.14), uLightMode);
+    glow += einsteinCol * einstein * 0.48;
 
-    vec3 color = vec3(1.0) - exp(-glow * 1.25);
+    vec3 color = vec3(1.0) - exp(-glow * 1.15);
     float lum = max(color.r, max(color.g, color.b));
     if (uLightMode > 0.01) {
       float wellR = clamp((minR - horizonR) / (R - horizonR), 0.0, 1.0);
@@ -433,7 +458,7 @@ function GargantuaBlackHole({ isLight }: { isLight: boolean }) {
       {/* Black hole's accretion disk illuminates every surrounding 3D sphere */}
       <pointLight position={[0, 0, 0]} intensity={9.5} color="#f5b864" distance={14} decay={1.6} />
       <mesh ref={meshRef} renderOrder={2}>
-        <sphereGeometry args={[3.1, 40, 40]} />
+        <sphereGeometry args={[3.2, 40, 40]} />
         <shaderMaterial
           ref={matRef}
           uniforms={uniforms}
@@ -557,9 +582,11 @@ function InteractiveSubNode({
           <div className="relative">
             {isZoomed && (
               <span
-                className={`whitespace-nowrap pl-4 font-sans text-[11px] font-medium tracking-tight transition-colors ${hovered ? "text-white" : "text-[#e7e2d8]/88"
-                  }`}
-                style={{ textShadow: "0 1px 8px rgba(0,0,0,0.95)" }}
+                className={`ml-3.5 inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 font-ui text-[10.5px] font-medium tracking-tight backdrop-blur-md transition-colors ${
+                  hovered
+                    ? "border-accent/60 bg-[#08070a]/92 text-white"
+                    : "border-white/15 bg-[#08070a]/78 text-[#f5f2eb]"
+                }`}
               >
                 {sub.label}
               </span>
@@ -1225,13 +1252,23 @@ function OrbitalSystem({
   );
 }
 
-export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
+export function HeroScene({
+  theme = "dark",
+  onZoomChange,
+}: {
+  theme?: "dark" | "light";
+  onZoomChange?: (zoomed: boolean) => void;
+}) {
   const isLight = theme === "light";
   const [zoomedClusterId, setZoomedClusterId] = useState<string | null>(null);
   const [zoomTarget, setZoomTarget] = useState<THREE.Vector3 | null>(null);
   const [inView, setInView] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    onZoomChange?.(zoomedClusterId !== null);
+  }, [zoomedClusterId, onZoomChange]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -1273,13 +1310,13 @@ export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
         mouseRef.current.y = 0;
       }}
     >
-      {/* In light mode, a localized dark gravity well behind the black hole swallows surrounding white light */}
+      {/* In light mode, localized dark gravity well bleeds organically beyond hero bounds */}
       {isLight && !zoomedClusterId && (
         <div
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute -bottom-44 -top-24 inset-x-0"
           style={{
             background:
-              "radial-gradient(circle at 72% 51%, rgba(4,4,5,0.98) 0%, rgba(6,5,5,0.94) 15%, rgba(10,8,7,0.72) 25%, rgba(16,13,10,0.34) 36%, rgba(22,17,13,0.1) 46%, transparent 56%)",
+              "radial-gradient(ellipse 46% 58% at 72% 46%, rgba(4,4,5,0.98) 0%, rgba(6,5,5,0.92) 22%, rgba(12,9,7,0.62) 42%, rgba(20,15,11,0.22) 64%, transparent 88%)",
           }}
         />
       )}
@@ -1312,36 +1349,34 @@ export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
         />
       </Canvas>
 
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: isLight
-            ? "radial-gradient(ellipse at 72% 50%, rgba(180,83,9,0.08), transparent 54%)"
-            : "radial-gradient(ellipse at 72% 50%, rgba(232,162,70,0.065), transparent 52%)",
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-28"
-        style={{
-          background: isLight
-            ? "linear-gradient(to bottom, #f5f1e8 0%, rgba(245,241,232,0.72) 55%, transparent 100%)"
-            : "linear-gradient(to bottom, rgba(5,5,7,0.7), transparent)",
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-36"
-        style={{
-          background: isLight
-            ? "linear-gradient(to top, #f5f1e8, transparent)"
-            : "linear-gradient(to top, #050507, transparent)",
-        }}
-      />
+      {!isLight && (
+        <>
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: "radial-gradient(ellipse at 72% 50%, rgba(232,162,70,0.065), transparent 52%)",
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-28"
+            style={{
+              background: "linear-gradient(to bottom, rgba(5,5,7,0.7), transparent)",
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-36"
+            style={{
+              background: "linear-gradient(to top, #050507, transparent)",
+            }}
+          />
+        </>
+      )}
       <div
         className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-opacity duration-300 lg:w-[42%] ${zoomedClusterId ? "opacity-25" : "opacity-100"
           }`}
         style={{
           background: isLight
-            ? "linear-gradient(to right, rgba(245,241,232,0.88), rgba(245,241,232,0.42), transparent)"
+            ? "linear-gradient(to right, rgba(245,241,232,0.92) 0%, rgba(245,241,232,0.5) 55%, transparent 100%)"
             : "linear-gradient(to right, rgba(5,5,7,0.85), rgba(5,5,7,0.38), transparent)",
         }}
       />

@@ -273,6 +273,7 @@ export function SiteShell() {
   const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
 
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [heroZoomed, setHeroZoomed] = useState(false);
   const [activeSection, setActiveSection] = useState("about");
   const [scrolled, setScrolled] = useState(false);
   const [expandedRole, setExpandedRole] = useState<string>(experience[0]?.role ?? "");
@@ -283,12 +284,20 @@ export function SiteShell() {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("theme") : null;
-    if (saved === "light" || saved === "dark") {
-      setTheme(saved);
-      document.documentElement.dataset.theme = saved;
-    } else {
-      document.documentElement.dataset.theme = "dark";
-    }
+    const mq = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: light)") : null;
+    const initial: "dark" | "light" =
+      saved === "light" || saved === "dark" ? saved : mq?.matches ? "light" : "dark";
+    setTheme(initial);
+    document.documentElement.dataset.theme = initial;
+
+    const onSystemChange = (e: MediaQueryListEvent) => {
+      if (window.localStorage.getItem("theme")) return;
+      const next = e.matches ? "light" : "dark";
+      setTheme(next);
+      document.documentElement.dataset.theme = next;
+    };
+    mq?.addEventListener("change", onSystemChange);
+    return () => mq?.removeEventListener("change", onSystemChange);
   }, []);
 
   const toggleTheme = () => {
@@ -379,8 +388,14 @@ export function SiteShell() {
             ST
           </a>
 
-          <div className="flex items-center gap-5">
-            <nav className="font-ui hidden items-center gap-7 text-[13px] font-normal tracking-[0.02em] text-muted md:flex">
+          <div className="flex items-center gap-3">
+            <nav
+              className={`font-ui hidden items-center gap-6 rounded-full px-5 py-2 text-[13px] font-normal tracking-[0.02em] text-muted transition-all md:flex ${
+                !scrolled && isLight
+                  ? "border border-surface-strong bg-surface-strong backdrop-blur-md"
+                  : ""
+              }`}
+            >
               {navLinks.map((link) => {
                 const isActive = activeSection === link.id;
                 return (
@@ -428,10 +443,14 @@ export function SiteShell() {
       </header>
 
       {/* Full-bleed seamless Black Hole / Eclipse hero */}
-      <section className="relative flex min-h-[90vh] w-full items-center overflow-hidden pt-20">
-        <HeroScene theme={theme} />
+      <section className="relative flex min-h-[90vh] w-full items-center pt-20">
+        <HeroScene theme={theme} onZoomChange={setHeroZoomed} />
 
-        <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        <div
+          className={`pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-10 transition-opacity duration-300 sm:px-8 sm:py-14 ${
+            heroZoomed ? "opacity-0" : "opacity-100"
+          }`}
+        >
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
