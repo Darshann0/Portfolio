@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import lenis from "lenis";
 import { HeroScene } from "@/components/hero-scene";
@@ -36,46 +36,47 @@ function useLenis() {
 export function SiteShell() {
   useLenis();
   const containerRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: containerRef, offset: ["start start", "end end"] });
-  const y = useTransform(scrollYProgress, [0, 1], [0, -140]);
 
   return (
     <main ref={containerRef} className="relative overflow-x-hidden bg-[#070b16] text-zinc-100">
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.2),_transparent_32%),radial-gradient(circle_at_80%_20%,_rgba(139,92,246,0.17),_transparent_28%),linear-gradient(120deg,_#070b16_0%,_#0c1222_100%)]" />
-      <div className="pointer-events-none fixed inset-0 -z-10 opacity-[0.14] [background-image:linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:64px_64px]" />
-      <section className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pb-24 pt-6 sm:px-6 lg:px-8">
-        <motion.section
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-end"
-        >
-          <div className="space-y-7">
-            <div className="inline-flex items-center rounded-full border border-accent-muted bg-accent-glass px-3 py-1 text-[0.72rem] uppercase tracking-[0.35em] text-accent-soft">
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_34%),radial-gradient(circle_at_80%_20%,_rgba(139,92,246,0.15),_transparent_30%),linear-gradient(120deg,_#070b16_0%,_#0b1120_100%)]" />
+      <div className="pointer-events-none fixed inset-0 -z-10 opacity-[0.1] [background-image:linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:64px_64px]" />
+
+      {/* Full-bleed seamless hero with 3D orbital canvas as background */}
+      <section className="relative flex min-h-[88vh] w-full items-center overflow-hidden">
+        <HeroScene />
+
+        <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="max-w-2xl space-y-7"
+          >
+            <div className="inline-flex items-center rounded-full border border-accent-muted bg-accent-glass px-3 py-1 text-[0.72rem] uppercase tracking-[0.35em] text-accent-soft backdrop-blur-sm">
               Chapagaun, Lalitpur · Nepal
             </div>
             <div className="space-y-4">
-              <h1 className="max-w-3xl text-5xl font-black leading-[0.9] tracking-[-0.04em] sm:text-6xl lg:text-8xl">
+              <h1 className="text-5xl font-black leading-[0.9] tracking-[-0.04em] sm:text-6xl lg:text-8xl">
                 Sudarshan <span className="text-accent">Timalsina</span>
               </h1>
-              <p className="max-w-2xl text-lg text-zinc-300 sm:text-xl">
+              <p className="max-w-xl text-lg text-zinc-300 sm:text-xl">
                 I bring together accurate AI data work, quality assurance, and hands-on IT operations.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 text-sm text-zinc-300">
-              <a href="#experience" className="rounded-full border border-white/15 px-5 py-3 transition hover:border-accent hover:text-accent">
+            <div className="pointer-events-auto flex flex-wrap gap-3 text-sm text-zinc-300">
+              <a href="#experience" className="rounded-full border border-white/15 bg-[#070b16]/40 px-5 py-3 backdrop-blur-sm transition hover:border-accent hover:text-accent">
                 View Experience
               </a>
-              <a href="#skills" className="rounded-full bg-white/10 px-5 py-3 transition hover:bg-accent hover:text-[#07101f]">
+              <a href="#skills" className="rounded-full bg-white/10 px-5 py-3 backdrop-blur-sm transition hover:bg-accent hover:text-[#07101f]">
                 Explore Skills
               </a>
             </div>
-          </div>
-
-          <motion.div style={{ y }} className="w-full">
-            <HeroScene />
           </motion.div>
-        </motion.section>
+        </div>
+      </section>
+
+      <section className="mx-auto flex max-w-7xl flex-col px-4 pb-24 sm:px-6 lg:px-8">
 
         <section id="about" className="mt-24 grid gap-8 rounded-[2rem] border border-white/10 bg-white/5 p-8 backdrop-blur md:grid-cols-[1.1fr_0.9fr] md:p-10">
           <div className="space-y-4">

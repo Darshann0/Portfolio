@@ -1,22 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --background: #070b16;
-  --foreground: #edf3ff;
-  --accent: #55d6ff;
-  --accent-soft: #bdefff;
-  --accent-violet: #9b8cff;
-  --accent-glass: rgba(85, 214, 255, 0.1);
-  --accent-border: rgba(85, 214, 255, 0.3);
-  --accent-violet-glass: rgba(155, 140, 255, 0.1);
-  --accent-violet-border: rgba(155, 140, 255, 0.25);
+  --background: #050507;
+  --foreground: #f5f2eb;
+  --muted: #a19b90;
+  --accent: #e8a246;
+  --accent-soft: #f5d399;
+  --accent-ember: #b45309;
+  --accent-glass: rgba(232, 162, 70, 0.08);
+  --accent-border: rgba(232, 162, 70, 0.24);
+  --surface: rgba(255, 250, 242, 0.025);
+  --surface-border: rgba(255, 245, 230, 0.08);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
 }
 
 @layer utilities {
@@ -36,20 +38,12 @@
     background-color: var(--accent-glass);
   }
 
-  .bg-violet-glass {
-    background-color: var(--accent-violet-glass);
-  }
-
   .border-accent {
     border-color: var(--accent);
   }
 
   .border-accent-muted {
     border-color: var(--accent-border);
-  }
-
-  .border-violet-muted {
-    border-color: var(--accent-violet-border);
   }
 
   .outline-accent {
@@ -67,11 +61,12 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), sans-serif;
+  letter-spacing: -0.01em;
 }
 
 ::selection {
-  background: rgba(85, 214, 255, 0.45);
-  color: #070b16;
+  background: rgba(232, 162, 70, 0.32);
+  color: #f5f2eb;
 }
 
 * {
