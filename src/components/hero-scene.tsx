@@ -362,11 +362,38 @@ const blackHoleFragment = `
 
     vec3 color = vec3(1.0) - exp(-glow * 1.25);
     float lum = max(color.r, max(color.g, color.b));
-    float alpha = clamp(hitHorizon + smoothstep(0.012, 0.62, lum), 0.0, 1.0);
+    if (uLightMode > 0.01) {
+      float wellR = clamp((minR - horizonR) / (R - horizonR), 0.0, 1.0);
+      float ang2 = atan(p.y, p.x);
+      float spiralCoord = ang2 + 4.8 / (minR + 0.18) + uTime * 0.65;
+      float infallNoise = fbm(vec2(minR * 4.5 + uTime * 0.55, spiralCoord * 2.2));
+      float infallStreaks = smoothstep(0.32, 0.85, infallNoise) * pow(1.0 - wellR, 1.5);
 
-    vec3 horizonBase = mix(vec3(0.01, 0.01, 0.016), vec3(0.055, 0.048, 0.042), uLightMode);
+      float shadowWell = pow(1.0 - wellR, 1.05) * 1.15 + infallStreaks * 0.55;
+      float lightAlpha = clamp(hitHorizon + max(shadowWell, smoothstep(0.015, 0.62, lum) * 0.98), 0.0, 1.0);
+
+      vec3 darkVoid = vec3(0.01, 0.01, 0.012);
+      vec3 shadowTint = mix(vec3(0.018, 0.015, 0.014), vec3(0.32, 0.16, 0.04), clamp(infallStreaks * 0.85, 0.0, 1.0));
+      vec3 lightCol = mix(shadowTint, color, clamp(lum * 1.35, 0.0, 1.0));
+      if (hitHorizon > 0.5) {
+        lightCol = mix(darkVoid, color, clamp(lum * 0.95, 0.0, 1.0));
+      }
+
+      float darkAlpha = clamp(hitHorizon + smoothstep(0.012, 0.62, lum), 0.0, 1.0);
+      vec3 darkCol = hitHorizon > 0.5
+        ? mix(vec3(0.01, 0.01, 0.016), color, clamp(lum * 1.35, 0.0, 1.0))
+        : color;
+
+      vec3 finalCol = mix(darkCol, lightCol, uLightMode);
+      float finalAlpha = mix(darkAlpha, lightAlpha, uLightMode);
+      if (finalAlpha < 0.004) discard;
+      gl_FragColor = vec4(finalCol, finalAlpha);
+      return;
+    }
+
+    float alpha = clamp(hitHorizon + smoothstep(0.012, 0.62, lum), 0.0, 1.0);
     vec3 finalCol = hitHorizon > 0.5
-      ? mix(horizonBase, color, clamp(lum * 1.15, 0.0, 1.0))
+      ? mix(vec3(0.01, 0.01, 0.016), color, clamp(lum * 1.35, 0.0, 1.0))
       : color;
 
     if (alpha < 0.004) discard;
@@ -530,9 +557,8 @@ function InteractiveSubNode({
           <div className="relative">
             {isZoomed && (
               <span
-                className={`whitespace-nowrap pl-4 font-sans text-[11px] font-medium tracking-tight transition-colors ${
-                  hovered ? "text-white" : "text-[#e7e2d8]/88"
-                }`}
+                className={`whitespace-nowrap pl-4 font-sans text-[11px] font-medium tracking-tight transition-colors ${hovered ? "text-white" : "text-[#e7e2d8]/88"
+                  }`}
                 style={{ textShadow: "0 1px 8px rgba(0,0,0,0.95)" }}
               >
                 {sub.label}
@@ -963,37 +989,90 @@ function AmbientOrbitalSpheres() {
   );
 }
 
-function Starfield({ glowTexture }: { glowTexture: THREE.CanvasTexture | null }) {
+const starVertex = `
+  attribute float aSize;
+  attribute float aPhase;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying float vAlpha;
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    float twinkle = 0.55 + 0.45 * sin(uTime * (0.9 + fract(aPhase) * 1.4) + aPhase * 6.2831);
+    vAlpha = twinkle;
+    gl_PointSize = aSize * uPixelRatio * (18.0 / max(-mvPos.z, 1.0));
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const starFragment = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying float vAlpha;
+  void main() {
+    float d = length(gl_PointCoord - vec2(0.5));
+    if (d > 0.5) discard;
+    float core = smoothstep(0.5, 0.14, d);
+    gl_FragColor = vec4(uColor, core * vAlpha * uOpacity);
+  }
+`;
+
+function Starfield({ isLight }: { isLight: boolean }) {
   const pointsRef = useRef<THREE.Points>(null);
+  const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const geometry = useMemo(() => {
-    const count = 340;
+    const count = 720;
     const positions = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const phases = new Float32Array(count);
+
     for (let i = 0; i < count; i += 1) {
-      positions[i * 3] = (seededUnit(i + 1) - 0.5) * 18;
-      positions[i * 3 + 1] = (seededUnit((i + 1) * 2.3) - 0.5) * 10;
-      positions[i * 3 + 2] = (seededUnit((i + 1) * 3.7) - 0.5) * 10 - 2.5;
+      positions[i * 3] = (seededUnit(i + 1) - 0.5) * 22;
+      positions[i * 3 + 1] = (seededUnit((i + 1) * 2.3) - 0.5) * 12;
+      positions[i * 3 + 2] = (seededUnit((i + 1) * 3.7) - 0.5) * 10 - 3;
+      const bright = seededUnit(i * 7.1 + 3) > 0.86;
+      sizes[i] = bright
+        ? 1.55 + seededUnit(i * 11.3) * 1.35
+        : 0.65 + seededUnit(i * 5.7) * 0.85;
+      phases[i] = seededUnit(i * 13.7 + 9);
     }
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
     return geo;
   }, []);
 
-  useFrame((_, delta) => {
-    if (pointsRef.current) pointsRef.current.rotation.y += delta * 0.005;
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uPixelRatio: { value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio, 2) : 1 },
+      uColor: { value: new THREE.Color("#f7ebd5") },
+      uOpacity: { value: 0.82 },
+    }),
+    [],
+  );
+
+  useFrame((state, delta) => {
+    if (pointsRef.current) pointsRef.current.rotation.y += delta * 0.004;
+    if (matRef.current) {
+      matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      matRef.current.uniforms.uColor.value.set(isLight ? "#5a4632" : "#f7ebd5");
+      matRef.current.uniforms.uOpacity.value = isLight ? 0.34 : 0.85;
+    }
   });
 
   return (
     <points ref={pointsRef} geometry={geometry}>
-      <pointsMaterial
-        color="#f5e6cc"
-        size={0.04}
-        map={glowTexture ?? undefined}
-        sizeAttenuation
+      <shaderMaterial
+        ref={matRef}
+        uniforms={uniforms}
+        vertexShader={starVertex}
+        fragmentShader={starFragment}
         transparent
-        opacity={0.34}
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
+        blending={isLight ? THREE.NormalBlending : THREE.AdditiveBlending}
       />
     </points>
   );
@@ -1105,7 +1184,7 @@ function OrbitalSystem({
 
   return (
     <>
-      {!isLight && <Starfield glowTexture={glowTexture} />}
+      <Starfield isLight={isLight} />
       <group ref={parallaxGroupRef} position={[0, isWide ? -0.04 : -0.32, 0]} scale={scale}>
         <GargantuaBlackHole isLight={isLight} />
         <AmbientOrbitalSpheres />
@@ -1194,6 +1273,16 @@ export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
         mouseRef.current.y = 0;
       }}
     >
+      {/* In light mode, a localized dark gravity well behind the black hole swallows surrounding white light */}
+      {isLight && !zoomedClusterId && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 72% 51%, rgba(4,4,5,0.98) 0%, rgba(6,5,5,0.94) 15%, rgba(10,8,7,0.72) 25%, rgba(16,13,10,0.34) 36%, rgba(22,17,13,0.1) 46%, transparent 56%)",
+          }}
+        />
+      )}
       <Canvas
         frameloop={inView ? "always" : "never"}
         camera={{ position: [0, 0.55, 7.6], fov: 44 }}
@@ -1232,6 +1321,14 @@ export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
         }}
       />
       <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-28"
+        style={{
+          background: isLight
+            ? "linear-gradient(to bottom, #f5f1e8 0%, rgba(245,241,232,0.72) 55%, transparent 100%)"
+            : "linear-gradient(to bottom, rgba(5,5,7,0.7), transparent)",
+        }}
+      />
+      <div
         className="pointer-events-none absolute inset-x-0 bottom-0 h-36"
         style={{
           background: isLight
@@ -1240,9 +1337,8 @@ export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
         }}
       />
       <div
-        className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-opacity duration-300 lg:w-[42%] ${
-          zoomedClusterId ? "opacity-25" : "opacity-100"
-        }`}
+        className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-opacity duration-300 lg:w-[42%] ${zoomedClusterId ? "opacity-25" : "opacity-100"
+          }`}
         style={{
           background: isLight
             ? "linear-gradient(to right, rgba(245,241,232,0.88), rgba(245,241,232,0.42), transparent)"

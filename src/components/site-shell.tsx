@@ -361,9 +361,9 @@ export function SiteShell() {
         }}
       />
 
-      {/* Sticky minimal header */}
+      {/* Fixed minimal header */}
       <header
-        className={`sticky top-0 z-40 w-full transition-all duration-300 ${
+        className={`fixed inset-x-0 top-0 z-40 w-full transition-all duration-300 ${
           scrolled
             ? "border-b border-surface bg-surface-strong py-3.5 backdrop-blur-xl"
             : "bg-transparent py-6"
@@ -428,7 +428,7 @@ export function SiteShell() {
       </header>
 
       {/* Full-bleed seamless Black Hole / Eclipse hero */}
-      <section className="relative -mt-16 flex min-h-[88vh] w-full items-center overflow-hidden pt-12">
+      <section className="relative flex min-h-[90vh] w-full items-center overflow-hidden pt-20">
         <HeroScene theme={theme} />
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
@@ -460,7 +460,7 @@ export function SiteShell() {
               <a
                 href="/resume.pdf"
                 download="Sudarshan_Timalsina_Resume.pdf"
-                className="inline-flex items-center gap-2 rounded-full border border-transparent bg-[var(--btn-bg)] px-5 py-2.5 font-medium text-[var(--btn-fg)] transition duration-200 hover:border-accent hover:bg-transparent hover:text-accent"
+                className="inline-flex items-center gap-2 rounded-full border border-transparent bg-[var(--btn-bg)] px-5 py-2.5 font-medium text-[var(--btn-fg)] transition duration-200 hover:border-[var(--accent)] hover:bg-transparent hover:text-[var(--accent)]"
               >
                 Download Resume
                 <IconDownload className="size-3.5" />
