@@ -45,7 +45,7 @@ export default function RootLayout({
       lang="en"
       className={`${newsreader.variable} ${cormorant.variable} ${outfit.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#050507] text-[#f5f2eb]">{children}</body>
+      <body className="min-h-full bg-[var(--background)] text-[var(--foreground)]">{children}</body>
     </html>
   );
 }

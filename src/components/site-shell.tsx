@@ -25,6 +25,23 @@ function IconDownload({ className = "size-4" }: { className?: string }) {
   );
 }
 
+function IconSun({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function IconMoon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+    </svg>
+  );
+}
+
 function IconMapPin({ className = "size-3.5" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -175,13 +192,13 @@ function SpotlightCard({
         el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
         el.style.setProperty("--my", `${e.clientY - rect.top}px`);
       }}
-      className={`group/spot relative overflow-hidden rounded-2xl border border-[#fff5e6]/[0.08] bg-white/[0.02] transition-colors duration-300 hover:border-accent/35 ${className}`}
+      className={`group/spot relative overflow-hidden rounded-2xl border border-surface bg-surface transition-colors duration-300 hover:border-accent-muted ${className}`}
     >
       <div
         className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100"
         style={{
           background:
-            "radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(232,162,70,0.11), transparent 72%)",
+            "radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), var(--spotlight), transparent 72%)",
         }}
       />
       <div className="relative z-10">{children}</div>
@@ -255,6 +272,7 @@ export function SiteShell() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
 
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeSection, setActiveSection] = useState("about");
   const [scrolled, setScrolled] = useState(false);
   const [expandedRole, setExpandedRole] = useState<string>(experience[0]?.role ?? "");
@@ -262,6 +280,25 @@ export function SiteShell() {
   const [skillFilter, setSkillFilter] = useState<"all" | "data" | "ops">("all");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const nepalTime = useNepalTime();
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("theme") : null;
+    if (saved === "light" || saved === "dark") {
+      setTheme(saved);
+      document.documentElement.dataset.theme = saved;
+    } else {
+      document.documentElement.dataset.theme = "dark";
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      window.localStorage.setItem("theme", next);
+    } catch {}
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -304,22 +341,31 @@ export function SiteShell() {
       ? capabilityItems
       : capabilityItems.filter((item) => item.category === skillFilter);
 
+  const isLight = theme === "light";
+
   return (
-    <main ref={containerRef} className="relative overflow-x-hidden bg-[#050507] text-[#f5f2eb]">
+    <main ref={containerRef} className="relative overflow-x-hidden bg-[var(--background)] text-[var(--foreground)] transition-colors duration-300">
       {/* Scroll progress horizon hairline */}
       <motion.div
         style={{ scaleX }}
         className="fixed inset-x-0 top-0 z-50 h-[1.5px] origin-left bg-gradient-to-r from-[#b45309] via-[#e8a246] to-[#f5d399]"
       />
 
-      {/* Subtle obsidian warm atmospheric backdrop */}
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_18%_12%,_rgba(232,162,70,0.065),_transparent_36%),radial-gradient(circle_at_82%_24%,_rgba(180,83,9,0.06),_transparent_34%),linear-gradient(180deg,_#050507_0%,_#08070a_100%)]" />
+      {/* Subtle warm atmospheric backdrop */}
+      <div
+        className="pointer-events-none fixed inset-0 -z-10 transition-opacity duration-500"
+        style={{
+          background: isLight
+            ? "radial-gradient(circle at 18% 12%, rgba(180,83,9,0.06), transparent 38%), radial-gradient(circle at 82% 24%, rgba(217,119,6,0.05), transparent 36%), linear-gradient(180deg, #f5f1e8 0%, #efe9dc 100%)"
+            : "radial-gradient(circle at 18% 12%, rgba(232,162,70,0.065), transparent 36%), radial-gradient(circle at 82% 24%, rgba(180,83,9,0.06), transparent 34%), linear-gradient(180deg, #050507 0%, #08070a 100%)",
+        }}
+      />
 
-      {/* Sticky minimal header with active-section indicator */}
+      {/* Sticky minimal header */}
       <header
         className={`sticky top-0 z-40 w-full transition-all duration-300 ${
           scrolled
-            ? "border-b border-[#fff5e6]/[0.07] bg-[#050507]/75 py-3.5 backdrop-blur-xl"
+            ? "border-b border-surface bg-surface-strong py-3.5 backdrop-blur-xl"
             : "bg-transparent py-6"
         }`}
       >
@@ -327,51 +373,63 @@ export function SiteShell() {
           <a
             href="#"
             aria-label="Sudarshan Timalsina"
-            className="inline-flex items-center gap-2 font-serif text-xl tracking-[0.12em] text-[#f5f2eb]"
+            className="inline-flex items-center gap-2 font-serif text-xl tracking-[0.12em] text-[var(--foreground)]"
           >
-            <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_#e8a246]" />
+            <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" />
             ST
           </a>
 
-          <nav className="font-ui hidden items-center gap-7 text-[13px] font-normal tracking-[0.02em] text-[#a19b90] md:flex">
-            {navLinks.map((link) => {
-              const isActive = activeSection === link.id;
-              return (
-                <a
-                  key={link.id}
-                  href={`#${link.id}`}
-                  className={`relative py-1 transition ${
-                    isActive ? "text-[#f5f2eb]" : "hover:text-[#f5f2eb]"
-                  }`}
-                >
-                  {link.label}
-                  {isActive && scrolled && (
-                    <motion.span
-                      layoutId="nav-active-dot"
-                      className="absolute inset-x-0 -bottom-0.5 mx-auto h-[1.5px] w-4 rounded-full bg-accent"
-                      transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                    />
-                  )}
-                </a>
-              );
-            })}
-            <a
-              href="#contact"
-              className={`rounded-full border px-4 py-1.5 font-medium transition ${
-                activeSection === "contact"
-                  ? "border-accent/60 bg-accent-glass text-accent-soft"
-                  : "border-[#fff5e6]/14 bg-white/[0.03] text-[#f5f2eb] hover:border-accent/50 hover:text-accent-soft"
-              }`}
+          <div className="flex items-center gap-5">
+            <nav className="font-ui hidden items-center gap-7 text-[13px] font-normal tracking-[0.02em] text-muted md:flex">
+              {navLinks.map((link) => {
+                const isActive = activeSection === link.id;
+                return (
+                  <a
+                    key={link.id}
+                    href={`#${link.id}`}
+                    className={`relative py-1 transition ${
+                      isActive ? "text-[var(--foreground)]" : "hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    {link.label}
+                    {isActive && scrolled && (
+                      <motion.span
+                        layoutId="nav-active-dot"
+                        className="absolute inset-x-0 -bottom-0.5 mx-auto h-[1.5px] w-4 rounded-full bg-accent"
+                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                      />
+                    )}
+                  </a>
+                );
+              })}
+              <a
+                href="#contact"
+                className={`rounded-full border px-4 py-1.5 font-medium transition ${
+                  activeSection === "contact"
+                    ? "border-accent-muted bg-accent-glass text-accent-soft"
+                    : "border-surface-strong bg-surface text-[var(--foreground)] hover:border-accent-muted hover:text-accent-soft"
+                }`}
+              >
+                Contact
+              </a>
+            </nav>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+              title={isLight ? "Dark mode" : "Light mode"}
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-surface-strong bg-surface text-muted transition hover:border-accent-muted hover:text-accent-soft"
             >
-              Contact
-            </a>
-          </nav>
+              {isLight ? <IconMoon className="size-4" /> : <IconSun className="size-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Full-bleed seamless Black Hole hero */}
+      {/* Full-bleed seamless Black Hole / Eclipse hero */}
       <section className="relative -mt-16 flex min-h-[88vh] w-full items-center overflow-hidden pt-12">
-        <HeroScene />
+        <HeroScene theme={theme} />
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
           <motion.div
@@ -380,20 +438,20 @@ export function SiteShell() {
             transition={{ duration: 0.85, ease: "easeOut" }}
             className="max-w-xl space-y-6"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#fff5e6]/10 bg-[#0a090c]/60 px-3.5 py-1.5 font-ui text-[11px] uppercase tracking-[0.16em] text-[#a19b90] backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-full border border-surface bg-surface-strong px-3.5 py-1.5 font-ui text-[11px] uppercase tracking-[0.16em] text-muted backdrop-blur-md">
               <IconMapPin className="size-3.5 text-accent" />
               <span>Chapagaun, Lalitpur · Nepal</span>
               {nepalTime && (
-                <span className="border-l border-[#fff5e6]/15 pl-2 text-accent-soft">{nepalTime}</span>
+                <span className="border-l border-surface-strong pl-2 text-accent-soft">{nepalTime}</span>
               )}
             </div>
 
             <div className="space-y-4">
-              <h1 className="font-serif text-6xl font-normal leading-[0.94] tracking-[-0.015em] text-[#f5f2eb] sm:text-7xl lg:text-[5.5rem]">
+              <h1 className="font-serif text-6xl font-normal leading-[0.94] tracking-[-0.015em] text-[var(--foreground)] sm:text-7xl lg:text-[5.5rem]">
                 Sudarshan{" "}
                 <span className="italic text-accent-soft">Timalsina</span>
               </h1>
-              <p className="max-w-md text-lg leading-relaxed text-[#b3ada2] sm:text-[1.2rem]">
+              <p className="max-w-md text-lg leading-relaxed text-muted sm:text-[1.2rem]">
                 Accurate AI data operations, methodical quality assurance, and dependable IT infrastructure.
               </p>
             </div>
@@ -402,14 +460,14 @@ export function SiteShell() {
               <a
                 href="/resume.pdf"
                 download="Sudarshan_Timalsina_Resume.pdf"
-                className="inline-flex items-center gap-2 rounded-full bg-[#f5f2eb] px-5 py-2.5 font-medium text-[#050507] transition hover:bg-accent-soft"
+                className="inline-flex items-center gap-2 rounded-full border border-transparent bg-[var(--btn-bg)] px-5 py-2.5 font-medium text-[var(--btn-fg)] transition duration-200 hover:border-accent hover:bg-transparent hover:text-accent"
               >
                 Download Resume
                 <IconDownload className="size-3.5" />
               </a>
               <a
                 href="#projects"
-                className="inline-flex items-center gap-2 rounded-full border border-[#fff5e6]/14 bg-white/[0.03] px-5 py-2.5 font-normal text-[#e7e2d8] backdrop-blur-sm transition hover:border-accent/45 hover:text-accent-soft"
+                className="inline-flex items-center gap-2 rounded-full border border-surface-strong bg-surface px-5 py-2.5 font-normal text-[var(--foreground)] backdrop-blur-sm transition hover:border-accent-muted hover:text-accent-soft"
               >
                 Selected Work
               </a>
@@ -417,16 +475,16 @@ export function SiteShell() {
 
             <div className="flex flex-wrap items-start gap-9 pt-1 sm:gap-12">
               <div>
-                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">3+</div>
-                <div className="mt-1.5 font-ui text-[11.5px] text-[#8b857a]">years experience</div>
+                <div className="font-serif text-3xl font-medium leading-none text-[var(--foreground)] sm:text-[2.1rem]">3+</div>
+                <div className="mt-1.5 font-ui text-[11.5px] text-subtle">years experience</div>
               </div>
               <div>
-                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">{projects.length}</div>
-                <div className="mt-1.5 font-ui text-[11.5px] text-[#8b857a]">featured project</div>
+                <div className="font-serif text-3xl font-medium leading-none text-[var(--foreground)] sm:text-[2.1rem]">{projects.length}</div>
+                <div className="mt-1.5 font-ui text-[11.5px] text-subtle">featured project</div>
               </div>
               <div>
-                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">{skills.length}+</div>
-                <div className="mt-1.5 font-ui text-[11.5px] text-[#8b857a]">core capabilities</div>
+                <div className="font-serif text-3xl font-medium leading-none text-[var(--foreground)] sm:text-[2.1rem]">{skills.length}+</div>
+                <div className="mt-1.5 font-ui text-[11.5px] text-subtle">core capabilities</div>
               </div>
             </div>
           </motion.div>
@@ -439,19 +497,19 @@ export function SiteShell() {
         <motion.section
           id="about"
           {...revealProps}
-          className="grid gap-10 border-t border-[#fff5e6]/[0.08] pt-20 lg:grid-cols-[0.3fr_0.7fr]"
+          className="grid gap-10 border-t border-surface pt-20 lg:grid-cols-[0.3fr_0.7fr]"
         >
           <div className="space-y-2 lg:sticky lg:top-24 lg:self-start">
             <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">01 / Overview</p>
-            <p className="text-sm italic text-[#716b62]">Profile &amp; Focus</p>
+            <p className="text-sm italic text-subtle">Profile &amp; Focus</p>
           </div>
 
           <div className="space-y-10">
-            <h2 className="font-serif text-4xl font-normal leading-[1.12] tracking-[-0.01em] text-[#f5f2eb] sm:text-5xl">
+            <h2 className="font-serif text-4xl font-normal leading-[1.12] tracking-[-0.01em] text-[var(--foreground)] sm:text-5xl">
               Reliable data, thoughtful QA, and <span className="italic text-accent-soft">steady</span> technical operations.
             </h2>
 
-            <p className="max-w-2xl text-[1.12rem] leading-[1.85] text-[#b3ada2]">
+            <p className="max-w-2xl text-[1.12rem] leading-[1.85] text-muted">
               Detail-oriented IT and data operations professional with hands-on experience across technical support supervision, network administration, and AI data quality assurance. Previously managed remote Zyxel VPN infrastructure and attendance systems at Outsource Array; currently structuring ML datasets and auditing data quality at CloudFactory.
             </p>
 
@@ -462,24 +520,24 @@ export function SiteShell() {
                 { label: "Academic", value: "BSc CSIT", sub: "Tribhuvan University" },
               ].map((item) => (
                 <SpotlightCard key={item.label} className="p-5">
-                  <div className="font-ui text-[10.5px] uppercase tracking-[0.16em] text-[#716b62]">{item.label}</div>
+                  <div className="font-ui text-[10.5px] uppercase tracking-[0.16em] text-subtle">{item.label}</div>
                   <div className="mt-2 font-serif text-2xl text-accent-soft">{item.value}</div>
-                  <div className="mt-1 text-xs text-[#8b857a]">{item.sub}</div>
+                  <div className="mt-1 text-xs text-muted">{item.sub}</div>
                 </SpotlightCard>
               ))}
             </div>
           </div>
         </motion.section>
 
-        {/* 02 / Experience (Interactive expandable timeline) */}
+        {/* 02 / Experience */}
         <motion.section
           id="experience"
           {...revealProps}
-          className="grid gap-10 border-t border-[#fff5e6]/[0.08] pt-20 lg:grid-cols-[0.3fr_0.7fr]"
+          className="grid gap-10 border-t border-surface pt-20 lg:grid-cols-[0.3fr_0.7fr]"
         >
           <div className="space-y-2 lg:sticky lg:top-24 lg:self-start">
             <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">02 / Experience</p>
-            <p className="text-sm italic text-[#716b62]">Career Timeline</p>
+            <p className="text-sm italic text-subtle">Career Timeline</p>
           </div>
 
           <div className="space-y-8">
@@ -487,7 +545,7 @@ export function SiteShell() {
               <h2 className="font-serif text-4xl font-normal leading-[1.12] sm:text-5xl">
                 Where I’ve <span className="italic text-accent-soft">worked</span>.
               </h2>
-              <span className="font-ui text-xs text-[#716b62]">Click a role for highlights</span>
+              <span className="font-ui text-xs text-subtle">Click a role for highlights</span>
             </div>
 
             <div className="space-y-4">
@@ -495,7 +553,7 @@ export function SiteShell() {
                 const isOpen = expandedRole === item.role;
                 const bullets = experienceHighlights[item.role] ?? [];
                 return (
-                  <SpotlightCard key={item.role} className={isOpen ? "border-accent/35" : ""}>
+                  <SpotlightCard key={item.role} className={isOpen ? "border-accent-muted" : ""}>
                     <button
                       type="button"
                       onClick={() => setExpandedRole(isOpen ? "" : item.role)}
@@ -504,29 +562,29 @@ export function SiteShell() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-2">
                           <div className="inline-flex items-center gap-2.5 text-accent-soft">
-                            <span className="flex size-8 items-center justify-center rounded-xl border border-[#fff5e6]/10 bg-white/[0.03]">
+                            <span className="flex size-8 items-center justify-center rounded-xl border border-surface bg-surface">
                               <IconBriefcase className="size-4" />
                             </span>
                             <span className="font-ui text-xs font-medium uppercase tracking-[0.14em]">
                               {item.company}
                             </span>
-                            <span className="font-ui text-xs text-[#716b62]">· {item.period}</span>
+                            <span className="font-ui text-xs text-subtle">· {item.period}</span>
                           </div>
-                          <h3 className="font-serif text-2xl font-normal text-[#f5f2eb] sm:text-[1.8rem]">
+                          <h3 className="font-serif text-2xl font-normal text-[var(--foreground)] sm:text-[1.8rem]">
                             {item.role}
                           </h3>
                         </div>
 
                         <span
-                          className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border border-[#fff5e6]/10 text-[#a19b90] transition-transform duration-300 ${
-                            isOpen ? "rotate-180 border-accent/40 text-accent-soft" : ""
+                          className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border border-surface text-muted transition-transform duration-300 ${
+                            isOpen ? "rotate-180 border-accent-muted text-accent-soft" : ""
                           }`}
                         >
                           <IconChevronDown className="size-4" />
                         </span>
                       </div>
 
-                      <p className="text-[1.02rem] leading-[1.8] text-[#a19b90]">{item.summary}</p>
+                      <p className="text-[1.02rem] leading-[1.8] text-muted">{item.summary}</p>
                     </button>
 
                     <AnimatePresence initial={false}>
@@ -538,9 +596,9 @@ export function SiteShell() {
                           transition={{ duration: 0.28, ease: "easeOut" }}
                           className="overflow-hidden"
                         >
-                          <ul className="space-y-2.5 border-t border-[#fff5e6]/[0.08] px-6 py-5 sm:px-7">
+                          <ul className="space-y-2.5 border-t border-surface px-6 py-5 sm:px-7">
                             {bullets.map((point) => (
-                              <li key={point} className="flex items-start gap-3 text-sm leading-6 text-[#d6d0c4]">
+                              <li key={point} className="flex items-start gap-3 text-sm leading-6 text-[var(--foreground)]/85">
                                 <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
                                 <span>{point}</span>
                               </li>
@@ -556,15 +614,15 @@ export function SiteShell() {
           </div>
         </motion.section>
 
-        {/* 03 / Selected Work (Interactive tabbed case study) */}
+        {/* 03 / Selected Work */}
         <motion.section
           id="projects"
           {...revealProps}
-          className="grid gap-10 border-t border-[#fff5e6]/[0.08] pt-20 lg:grid-cols-[0.3fr_0.7fr]"
+          className="grid gap-10 border-t border-surface pt-20 lg:grid-cols-[0.3fr_0.7fr]"
         >
           <div className="space-y-2 lg:sticky lg:top-24 lg:self-start">
             <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">03 / Selected Work</p>
-            <p className="text-sm italic text-[#716b62]">Applied Engineering</p>
+            <p className="text-sm italic text-subtle">Applied Engineering</p>
           </div>
 
           <div className="space-y-8">
@@ -574,18 +632,25 @@ export function SiteShell() {
 
             {projects.map((project) => (
               <SpotlightCard key={project.slug}>
-                <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#fff5e6]/[0.08] bg-[radial-gradient(circle_at_22%_30%,_rgba(232,162,70,0.14),_transparent_56%),#08070a] px-7 py-8 sm:px-8">
+                <div
+                  className="flex flex-wrap items-end justify-between gap-4 border-b border-surface px-7 py-8 sm:px-8"
+                  style={{
+                    background: isLight
+                      ? "radial-gradient(circle at 22% 30%, rgba(180,83,9,0.11), transparent 56%), rgba(20,18,16,0.02)"
+                      : "radial-gradient(circle at 22% 30%, rgba(232,162,70,0.14), transparent 56%), #08070a",
+                  }}
+                >
                   <div className="space-y-2">
                     <span className="font-ui text-[11px] uppercase tracking-[0.18em] text-accent-soft">
                       Computer Vision · Full Stack
                     </span>
-                    <h3 className="font-serif text-4xl font-normal text-[#f5f2eb]">{project.title}</h3>
+                    <h3 className="font-serif text-4xl font-normal text-[var(--foreground)]">{project.title}</h3>
                   </div>
                   <a
                     href={project.links.source}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-ui inline-flex items-center gap-1.5 rounded-full border border-[#fff5e6]/14 bg-[#050507]/70 px-4 py-2 text-xs text-accent-soft transition hover:border-accent hover:text-[#f5f2eb]"
+                    className="font-ui inline-flex items-center gap-1.5 rounded-full border border-surface-strong bg-surface-strong px-4 py-2 text-xs text-accent-soft transition hover:border-accent hover:text-[var(--foreground)]"
                   >
                     Source on GitHub
                     <IconArrowUpRight className="size-3.5" />
@@ -593,8 +658,7 @@ export function SiteShell() {
                 </div>
 
                 <div className="space-y-6 p-7 sm:p-8">
-                  {/* Interactive case study tabs */}
-                  <div className="font-ui inline-flex rounded-full border border-[#fff5e6]/10 bg-[#050507]/70 p-1 text-xs">
+                  <div className="font-ui inline-flex rounded-full border border-surface bg-surface-strong p-1 text-xs">
                     {(
                       [
                         { id: "overview", label: "Overview" },
@@ -609,13 +673,13 @@ export function SiteShell() {
                           type="button"
                           onClick={() => setProjectTab(tab.id)}
                           className={`relative cursor-pointer rounded-full px-3.5 py-1.5 transition ${
-                            active ? "text-[#050507]" : "text-[#a19b90] hover:text-[#f5f2eb]"
+                            active ? "text-[var(--btn-fg)]" : "text-muted hover:text-[var(--foreground)]"
                           }`}
                         >
                           {active && (
                             <motion.span
                               layoutId="project-tab-pill"
-                              className="absolute inset-0 rounded-full bg-accent-soft"
+                              className="absolute inset-0 rounded-full bg-[var(--btn-bg)]"
                               transition={{ type: "spring", stiffness: 380, damping: 30 }}
                             />
                           )}
@@ -636,8 +700,8 @@ export function SiteShell() {
                           transition={{ duration: 0.2 }}
                           className="space-y-3"
                         >
-                          <p className="text-[1.1rem] leading-[1.8] text-[#d6d0c4]">{project.summary}</p>
-                          <p className="text-sm leading-7 text-[#8b857a]">{project.caseStudy.problem}</p>
+                          <p className="text-[1.1rem] leading-[1.8] text-[var(--foreground)]/90">{project.summary}</p>
+                          <p className="text-sm leading-7 text-muted">{project.caseStudy.problem}</p>
                         </motion.div>
                       )}
                       {projectTab === "architecture" && (
@@ -649,14 +713,14 @@ export function SiteShell() {
                           transition={{ duration: 0.2 }}
                           className="space-y-3"
                         >
-                          <p className="text-[1.08rem] leading-[1.8] text-[#d6d0c4]">{project.caseStudy.approach}</p>
+                          <p className="text-[1.08rem] leading-[1.8] text-[var(--foreground)]/90">{project.caseStudy.approach}</p>
                           <div className="font-ui flex flex-wrap items-center gap-2 text-xs text-accent-soft">
                             <span>Photo Upload</span>
-                            <span className="text-[#716b62]">→</span>
+                            <span className="text-subtle">→</span>
                             <span>YOLO Detection</span>
-                            <span className="text-[#716b62]">→</span>
+                            <span className="text-subtle">→</span>
                             <span>Django Matching API</span>
-                            <span className="text-[#716b62]">→</span>
+                            <span className="text-subtle">→</span>
                             <span>React Pantry &amp; Recipes</span>
                           </div>
                         </motion.div>
@@ -670,18 +734,18 @@ export function SiteShell() {
                           transition={{ duration: 0.2 }}
                           className="space-y-2"
                         >
-                          <p className="text-[1.08rem] leading-[1.8] text-[#d6d0c4]">{project.caseStudy.result}</p>
+                          <p className="text-[1.08rem] leading-[1.8] text-[var(--foreground)]/90">{project.caseStudy.result}</p>
                           <p className="font-ui text-xs text-accent-soft">{project.outcome}</p>
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 border-t border-[#fff5e6]/[0.08] pt-5">
+                  <div className="flex flex-wrap gap-2 border-t border-surface pt-5">
                     {project.stack.map((item) => (
                       <span
                         key={item}
-                        className="font-ui rounded-lg border border-[#fff5e6]/10 bg-white/[0.025] px-2.5 py-1 text-xs text-[#c9c3b8]"
+                        className="font-ui rounded-lg border border-surface bg-surface px-2.5 py-1 text-xs text-muted"
                       >
                         {item}
                       </span>
@@ -693,15 +757,15 @@ export function SiteShell() {
           </div>
         </motion.section>
 
-        {/* 04 / Capabilities (Interactive filter + spotlight cards) */}
+        {/* 04 / Capabilities */}
         <motion.section
           id="skills"
           {...revealProps}
-          className="grid gap-10 border-t border-[#fff5e6]/[0.08] pt-20 lg:grid-cols-[0.3fr_0.7fr]"
+          className="grid gap-10 border-t border-surface pt-20 lg:grid-cols-[0.3fr_0.7fr]"
         >
           <div className="space-y-2 lg:sticky lg:top-24 lg:self-start">
             <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">04 / Capabilities</p>
-            <p className="text-sm italic text-[#716b62]">Tools &amp; Craft</p>
+            <p className="text-sm italic text-subtle">Tools &amp; Craft</p>
           </div>
 
           <div className="space-y-8">
@@ -710,7 +774,7 @@ export function SiteShell() {
                 Data precision &amp; <span className="italic text-accent-soft">systems</span> reliability.
               </h2>
 
-              <div className="font-ui inline-flex rounded-full border border-[#fff5e6]/10 bg-white/[0.02] p-1 text-xs">
+              <div className="font-ui inline-flex rounded-full border border-surface bg-surface p-1 text-xs">
                 {(
                   [
                     { id: "all", label: "All" },
@@ -725,13 +789,13 @@ export function SiteShell() {
                       type="button"
                       onClick={() => setSkillFilter(tab.id)}
                       className={`relative cursor-pointer rounded-full px-3.5 py-1.5 transition ${
-                        active ? "text-[#050507]" : "text-[#a19b90] hover:text-[#f5f2eb]"
+                        active ? "text-[var(--btn-fg)]" : "text-muted hover:text-[var(--foreground)]"
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="skill-filter-pill"
-                          className="absolute inset-0 rounded-full bg-accent-soft"
+                          className="absolute inset-0 rounded-full bg-[var(--btn-bg)]"
                           transition={{ type: "spring", stiffness: 380, damping: 30 }}
                         />
                       )}
@@ -756,14 +820,14 @@ export function SiteShell() {
                     <SpotlightCard className="h-full p-5">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <span className="flex size-9 items-center justify-center rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] text-accent-soft transition group-hover/spot:border-accent/40 group-hover/spot:bg-accent-glass">
+                          <span className="flex size-9 items-center justify-center rounded-xl border border-surface bg-surface text-accent-soft transition group-hover/spot:border-accent-muted group-hover/spot:bg-accent-glass">
                             <Icon className="size-4" />
                           </span>
-                          <span className="font-serif text-xl text-[#f5f2eb]">{name}</span>
+                          <span className="font-serif text-xl text-[var(--foreground)]">{name}</span>
                         </div>
-                        <span className="font-ui text-[11px] text-[#716b62]">{level}</span>
+                        <span className="font-ui text-[11px] text-subtle">{level}</span>
                       </div>
-                      <p className="mt-3 text-sm leading-6 text-[#a19b90]">{note}</p>
+                      <p className="mt-3 text-sm leading-6 text-muted">{note}</p>
                     </SpotlightCard>
                   </motion.div>
                 ))}
@@ -776,11 +840,11 @@ export function SiteShell() {
         <motion.section
           id="education"
           {...revealProps}
-          className="grid gap-10 border-t border-[#fff5e6]/[0.08] pt-20 lg:grid-cols-[0.3fr_0.7fr]"
+          className="grid gap-10 border-t border-surface pt-20 lg:grid-cols-[0.3fr_0.7fr]"
         >
           <div className="space-y-2 lg:sticky lg:top-24 lg:self-start">
             <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">05 / Education</p>
-            <p className="text-sm italic text-[#716b62]">Academic Record</p>
+            <p className="text-sm italic text-subtle">Academic Record</p>
           </div>
 
           <div className="space-y-8">
@@ -793,16 +857,16 @@ export function SiteShell() {
                 <SpotlightCard key={item.qualification} className="p-5 sm:p-6">
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div className="flex items-start gap-3.5">
-                      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] text-accent-soft">
+                      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-surface bg-surface text-accent-soft">
                         <IconBook className="size-4" />
                       </span>
                       <div>
-                        <h3 className="font-serif text-xl text-[#f5f2eb] sm:text-[1.35rem]">{item.qualification}</h3>
-                        <p className="mt-0.5 text-sm text-[#a19b90]">{item.institution}</p>
+                        <h3 className="font-serif text-xl text-[var(--foreground)] sm:text-[1.35rem]">{item.qualification}</h3>
+                        <p className="mt-0.5 text-sm text-muted">{item.institution}</p>
                       </div>
                     </div>
                     <div className="font-ui flex items-center gap-3 pl-12 text-xs sm:flex-col sm:items-end sm:gap-1 sm:pl-0">
-                      <span className="text-[#716b62]">{item.period}</span>
+                      <span className="text-subtle">{item.period}</span>
                       <span className="text-accent-soft">{item.detail}</span>
                     </div>
                   </div>
@@ -812,20 +876,20 @@ export function SiteShell() {
           </div>
         </motion.section>
 
-        {/* 06 / Contact (1-click copy + live status) */}
+        {/* 06 / Contact */}
         <motion.section
           id="contact"
           {...revealProps}
-          className="border-t border-[#fff5e6]/[0.08] pt-20"
+          className="border-t border-surface pt-20"
         >
-          <SpotlightCard className="rounded-3xl bg-[radial-gradient(circle_at_top_right,_rgba(232,162,70,0.095),_transparent_48%),rgba(255,250,242,0.02)] p-8 sm:p-12">
+          <SpotlightCard className="rounded-3xl p-8 sm:p-12">
             <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
               <div className="space-y-5">
                 <p className="font-ui text-[11px] font-medium uppercase tracking-[0.22em] text-accent">06 / Contact</p>
                 <h2 className="font-serif text-4xl font-normal leading-[1.08] sm:text-5xl">
                   Let’s talk about AI data work or <span className="italic text-accent-soft">technical operations</span>.
                 </h2>
-                <p className="max-w-lg text-[1.02rem] leading-7 text-[#a19b90]">
+                <p className="max-w-lg text-[1.02rem] leading-7 text-muted">
                   Available for AI data operations, quality assurance, and IT support roles. Click to copy email or phone, or reach out directly.
                 </p>
 
@@ -833,28 +897,28 @@ export function SiteShell() {
                   <button
                     type="button"
                     onClick={() => copyText("email", "su.darshantimalsinaa@gmail.com")}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] px-3.5 py-2.5 text-[#e7e2d8] transition hover:border-accent/45 hover:text-accent-soft"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-surface bg-surface px-3.5 py-2.5 text-[var(--foreground)] transition hover:border-accent-muted hover:text-accent-soft"
                   >
                     <IconMail className="size-3.5 text-accent" />
                     <span>su.darshantimalsinaa@gmail.com</span>
                     {copiedKey === "email" ? (
                       <IconCheck className="size-3.5 text-accent-soft" />
                     ) : (
-                      <IconCopy className="size-3.5 text-[#716b62]" />
+                      <IconCopy className="size-3.5 text-subtle" />
                     )}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => copyText("phone", "+977 9861970054")}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] px-3.5 py-2.5 text-[#e7e2d8] transition hover:border-accent/45 hover:text-accent-soft"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-surface bg-surface px-3.5 py-2.5 text-[var(--foreground)] transition hover:border-accent-muted hover:text-accent-soft"
                   >
                     <IconPhone className="size-3.5 text-accent" />
                     <span>+977 9861970054</span>
                     {copiedKey === "phone" ? (
                       <IconCheck className="size-3.5 text-accent-soft" />
                     ) : (
-                      <IconCopy className="size-3.5 text-[#716b62]" />
+                      <IconCopy className="size-3.5 text-subtle" />
                     )}
                   </button>
 
@@ -862,7 +926,7 @@ export function SiteShell() {
                     href="https://github.com/Darshann0"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] px-3.5 py-2.5 text-[#e7e2d8] transition hover:border-accent/45 hover:text-accent-soft"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-surface bg-surface px-3.5 py-2.5 text-[var(--foreground)] transition hover:border-accent-muted hover:text-accent-soft"
                   >
                     GitHub
                     <IconArrowUpRight className="size-3.5" />
@@ -871,7 +935,7 @@ export function SiteShell() {
                     href="https://www.linkedin.com/in/sudarshan-timalsina-29320b224"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#fff5e6]/10 bg-white/[0.03] px-3.5 py-2.5 text-[#e7e2d8] transition hover:border-accent/45 hover:text-accent-soft"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-surface bg-surface px-3.5 py-2.5 text-[var(--foreground)] transition hover:border-accent-muted hover:text-accent-soft"
                   >
                     LinkedIn
                     <IconArrowUpRight className="size-3.5" />
@@ -879,18 +943,18 @@ export function SiteShell() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#fff5e6]/10 bg-[#050507]/70 p-6 backdrop-blur-sm">
-                <div className="font-ui flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-[#716b62]">
+              <div className="rounded-2xl border border-surface bg-surface-strong p-6 backdrop-blur-sm">
+                <div className="font-ui flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-subtle">
                   <span className="inline-flex items-center gap-2">
                     <IconMapPin className="size-3.5 text-accent" />
                     Based in
                   </span>
                   {nepalTime && <span className="text-accent-soft">{nepalTime} NPT</span>}
                 </div>
-                <p className="mt-2 font-serif text-2xl text-[#f5f2eb]">Chapagaun, Lalitpur, Nepal</p>
+                <p className="mt-2 font-serif text-2xl text-[var(--foreground)]">Chapagaun, Lalitpur, Nepal</p>
                 <a
                   href="mailto:su.darshantimalsinaa@gmail.com"
-                  className="font-ui mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f5f2eb] px-5 py-3 text-[13px] font-medium text-[#050507] transition hover:bg-accent-soft"
+                  className="font-ui mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn-bg)] px-5 py-3 text-[13px] font-medium text-[var(--btn-fg)] transition hover:opacity-88"
                 >
                   Email Sudarshan
                   <IconArrowUpRight className="size-3.5" />

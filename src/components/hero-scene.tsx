@@ -189,6 +189,7 @@ const blackHoleVertex = `
 const blackHoleFragment = `
   uniform float uTime;
   uniform vec3 uLocalCam;
+  uniform float uLightMode;
   varying vec3 vLocalPos;
 
   float hash21(vec2 p) {
@@ -327,9 +328,9 @@ const blackHoleFragment = `
         float doppler = 0.68 + 0.56 * clamp(dot(tangent, -rd), -1.0, 1.0);
 
         float hotInner = exp(-normR * 6.5);
-        vec3 deepCopper = vec3(0.55, 0.16, 0.03);
-        vec3 moltenAmber = vec3(0.95, 0.58, 0.18);
-        vec3 whiteGold = vec3(1.0, 0.94, 0.82);
+        vec3 deepCopper = mix(vec3(0.55, 0.16, 0.03), vec3(0.38, 0.14, 0.03), uLightMode);
+        vec3 moltenAmber = mix(vec3(0.95, 0.58, 0.18), vec3(0.76, 0.36, 0.06), uLightMode);
+        vec3 whiteGold = mix(vec3(1.0, 0.94, 0.82), vec3(0.96, 0.72, 0.36), uLightMode);
 
         vec3 diskCol = mix(deepCopper, moltenAmber, smoothstep(0.08, 0.72, turb * (1.0 - normR * 0.4)));
         diskCol = mix(diskCol, whiteGold, clamp(hotInner * 1.2 + smoothstep(0.68, 0.95, turb * doppler) * 0.45, 0.0, 1.0));
@@ -339,7 +340,8 @@ const blackHoleFragment = `
 
       // Photon sphere glow
       float photonBand = exp(-abs(r - 0.62) * 26.0);
-      glow += vec3(1.0, 0.84, 0.58) * photonBand * dt * 1.15;
+      vec3 photonCol = mix(vec3(1.0, 0.84, 0.58), vec3(0.82, 0.42, 0.08), uLightMode);
+      glow += photonCol * photonBand * dt * 1.15;
 
       p = nextP;
     }
@@ -348,21 +350,23 @@ const blackHoleFragment = `
     float deflection = clamp(length(vel - initRd) * 1.4, 0.0, 1.5);
     float edgeFade = smoothstep(R, 1.65, minR);
 
-    if (hitHorizon < 0.5 && deflection > 0.04) {
+    if (hitHorizon < 0.5 && deflection > 0.04 && uLightMode < 0.5) {
       vec3 bentStars = lensedStarfield(vel, deflection);
       glow += bentStars * edgeFade;
     }
 
     // Grazing Einstein ring shimmer
     float einstein = exp(-abs(minR - 0.61) * 18.0) * (1.0 - hitHorizon);
-    glow += vec3(1.0, 0.9, 0.72) * einstein * 0.58;
+    vec3 einsteinCol = mix(vec3(1.0, 0.9, 0.72), vec3(0.78, 0.38, 0.08), uLightMode);
+    glow += einsteinCol * einstein * 0.58;
 
     vec3 color = vec3(1.0) - exp(-glow * 1.25);
     float lum = max(color.r, max(color.g, color.b));
     float alpha = clamp(hitHorizon + smoothstep(0.012, 0.62, lum), 0.0, 1.0);
 
+    vec3 horizonBase = mix(vec3(0.01, 0.01, 0.016), vec3(0.055, 0.048, 0.042), uLightMode);
     vec3 finalCol = hitHorizon > 0.5
-      ? mix(vec3(0.01, 0.01, 0.016), color, clamp(lum * 1.35, 0.0, 1.0))
+      ? mix(horizonBase, color, clamp(lum * 1.15, 0.0, 1.0))
       : color;
 
     if (alpha < 0.004) discard;
@@ -370,7 +374,7 @@ const blackHoleFragment = `
   }
 `;
 
-function GargantuaBlackHole() {
+function GargantuaBlackHole({ isLight }: { isLight: boolean }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const localCam = useMemo(() => new THREE.Vector3(), []);
@@ -379,13 +383,19 @@ function GargantuaBlackHole() {
     () => ({
       uTime: { value: 0 },
       uLocalCam: { value: new THREE.Vector3(0, 0, 7) },
+      uLightMode: { value: 0 },
     }),
     [],
   );
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!meshRef.current || !matRef.current) return;
     matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    matRef.current.uniforms.uLightMode.value = THREE.MathUtils.lerp(
+      matRef.current.uniforms.uLightMode.value,
+      isLight ? 1 : 0,
+      Math.min(1, delta * 6),
+    );
     localCam.copy(state.camera.position);
     meshRef.current.worldToLocal(localCam);
     matRef.current.uniforms.uLocalCam.value.copy(localCam);
@@ -993,11 +1003,13 @@ function OrbitalSystem({
   zoomedClusterId,
   zoomTarget,
   mouseRef,
+  isLight,
   onSelectCluster,
 }: {
   zoomedClusterId: string | null;
   zoomTarget: THREE.Vector3 | null;
   mouseRef: React.MutableRefObject<{ x: number; y: number }>;
+  isLight: boolean;
   onSelectCluster: (id: string, worldPos: THREE.Vector3) => void;
 }) {
   const { camera, size } = useThree();
@@ -1093,14 +1105,18 @@ function OrbitalSystem({
 
   return (
     <>
-      <Starfield glowTexture={glowTexture} />
+      {!isLight && <Starfield glowTexture={glowTexture} />}
       <group ref={parallaxGroupRef} position={[0, isWide ? -0.04 : -0.32, 0]} scale={scale}>
-        <GargantuaBlackHole />
+        <GargantuaBlackHole isLight={isLight} />
         <AmbientOrbitalSpheres />
         {ambientRings.map((ring) => (
           <mesh key={ring.radius} rotation={ring.tilt}>
             <torusGeometry args={[ring.radius, 0.0022, 8, 220]} />
-            <meshBasicMaterial color={ring.color} transparent opacity={ring.opacity} />
+            <meshBasicMaterial
+              color={isLight ? "#8c5319" : ring.color}
+              transparent
+              opacity={isLight ? ring.opacity * 1.9 : ring.opacity}
+            />
           </mesh>
         ))}
         {orbitalPaths.map((orbit, orbitIndex) => (
@@ -1130,7 +1146,8 @@ function OrbitalSystem({
   );
 }
 
-export function HeroScene() {
+export function HeroScene({ theme = "dark" }: { theme?: "dark" | "light" }) {
+  const isLight = theme === "light";
   const [zoomedClusterId, setZoomedClusterId] = useState<string | null>(null);
   const [zoomTarget, setZoomTarget] = useState<THREE.Vector3 | null>(null);
   const [inView, setInView] = useState(true);
@@ -1191,13 +1208,14 @@ export function HeroScene() {
           toneMappingExposure: 1.12,
         }}
       >
-        <ambientLight intensity={0.2} />
-        <directionalLight position={[6, 5, 6]} intensity={1.35} color="#fff2dc" />
+        <ambientLight intensity={isLight ? 0.55 : 0.2} />
+        <directionalLight position={[6, 5, 6]} intensity={isLight ? 1.65 : 1.35} color="#fff2dc" />
         <directionalLight position={[-6, -3, -4]} intensity={0.45} color="#7c4a1d" />
         <OrbitalSystem
           zoomedClusterId={zoomedClusterId}
           zoomTarget={zoomTarget}
           mouseRef={mouseRef}
+          isLight={isLight}
           onSelectCluster={(id, worldPos) => {
             setZoomedClusterId(id);
             setZoomTarget(worldPos.clone());
@@ -1205,33 +1223,52 @@ export function HeroScene() {
         />
       </Canvas>
 
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_72%_50%,_rgba(232,162,70,0.065),_transparent_52%)]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#050507] to-transparent" />
       <div
-        className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#050507]/85 via-[#050507]/38 to-transparent transition-opacity duration-300 lg:w-[42%] ${
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: isLight
+            ? "radial-gradient(ellipse at 72% 50%, rgba(180,83,9,0.08), transparent 54%)"
+            : "radial-gradient(ellipse at 72% 50%, rgba(232,162,70,0.065), transparent 52%)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-36"
+        style={{
+          background: isLight
+            ? "linear-gradient(to top, #f5f1e8, transparent)"
+            : "linear-gradient(to top, #050507, transparent)",
+        }}
+      />
+      <div
+        className={`pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-opacity duration-300 lg:w-[42%] ${
           zoomedClusterId ? "opacity-25" : "opacity-100"
         }`}
+        style={{
+          background: isLight
+            ? "linear-gradient(to right, rgba(245,241,232,0.88), rgba(245,241,232,0.42), transparent)"
+            : "linear-gradient(to right, rgba(5,5,7,0.85), rgba(5,5,7,0.38), transparent)",
+        }}
       />
 
       {zoomedCluster ? (
         <div className="absolute bottom-7 right-7 z-20 flex items-center gap-2">
           <a
             href={zoomedCluster.href}
-            className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-[#0a090c]/85 px-3.5 py-1.5 font-mono text-[11px] text-accent-soft backdrop-blur-md transition hover:border-accent hover:text-white"
+            className="font-ui inline-flex items-center gap-1.5 rounded-full border border-accent-muted bg-surface-strong px-3.5 py-1.5 text-[11px] text-accent-soft backdrop-blur-md transition hover:border-accent"
           >
             Jump to {zoomedCluster.label}
           </a>
           <button
             type="button"
             onClick={resetZoom}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#fff5e6]/14 bg-[#0a090c]/85 px-3.5 py-1.5 font-mono text-[11px] text-[#e7e2d8] backdrop-blur-md transition hover:border-[#fff5e6]/30"
+            className="font-ui inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface-strong bg-surface-strong px-3.5 py-1.5 text-[11px] text-[var(--foreground)] backdrop-blur-md transition hover:border-accent"
           >
             Esc · Back to orbit
           </button>
         </div>
       ) : (
-        <p className="pointer-events-none absolute bottom-7 right-7 z-10 hidden items-center gap-2 rounded-full border border-[#fff5e6]/10 bg-[#050507]/60 px-3.5 py-1.5 font-mono text-[11px] tracking-wide text-[#a19b90] backdrop-blur-md sm:inline-flex">
-          <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_#e8a246]" />
+        <p className="font-ui pointer-events-none absolute bottom-7 right-7 z-10 hidden items-center gap-2 rounded-full border border-surface bg-surface-strong px-3.5 py-1.5 text-[11px] tracking-wide text-muted backdrop-blur-md sm:inline-flex">
+          <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
           Click or hold a node to zoom · Drag to orbit
         </p>
       )}

@@ -1,16 +1,42 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="dark"] {
   --background: #050507;
   --foreground: #f5f2eb;
   --muted: #a19b90;
+  --subtle: #716b62;
   --accent: #e8a246;
   --accent-soft: #f5d399;
   --accent-ember: #b45309;
   --accent-glass: rgba(232, 162, 70, 0.08);
   --accent-border: rgba(232, 162, 70, 0.24);
-  --surface: rgba(255, 250, 242, 0.025);
-  --surface-border: rgba(255, 245, 230, 0.08);
+  --surface: rgba(255, 250, 242, 0.024);
+  --surface-strong: rgba(8, 7, 10, 0.78);
+  --surface-border: rgba(255, 245, 230, 0.085);
+  --surface-border-strong: rgba(255, 245, 230, 0.14);
+  --btn-bg: #f5f2eb;
+  --btn-fg: #050507;
+  --spotlight: rgba(232, 162, 70, 0.11);
+}
+
+[data-theme="light"] {
+  --background: #f5f1e8;
+  --foreground: #141210;
+  --muted: #5c554c;
+  --subtle: #82796e;
+  --accent: #b45309;
+  --accent-soft: #9a4a0c;
+  --accent-ember: #7c2d12;
+  --accent-glass: rgba(180, 83, 9, 0.08);
+  --accent-border: rgba(180, 83, 9, 0.28);
+  --surface: rgba(20, 18, 16, 0.028);
+  --surface-strong: rgba(245, 241, 232, 0.84);
+  --surface-border: rgba(20, 18, 16, 0.09);
+  --surface-border-strong: rgba(20, 18, 16, 0.16);
+  --btn-bg: #141210;
+  --btn-fg: #f5f1e8;
+  --spotlight: rgba(180, 83, 9, 0.09);
 }
 
 @theme inline {
@@ -25,12 +51,21 @@
   .font-ui {
     font-family: var(--font-ui), sans-serif;
   }
+
   .text-accent {
     color: var(--accent);
   }
 
   .text-accent-soft {
     color: var(--accent-soft);
+  }
+
+  .text-muted {
+    color: var(--muted);
+  }
+
+  .text-subtle {
+    color: var(--subtle);
   }
 
   .bg-accent {
@@ -41,12 +76,28 @@
     background-color: var(--accent-glass);
   }
 
+  .bg-surface {
+    background-color: var(--surface);
+  }
+
+  .bg-surface-strong {
+    background-color: var(--surface-strong);
+  }
+
   .border-accent {
     border-color: var(--accent);
   }
 
   .border-accent-muted {
     border-color: var(--accent-border);
+  }
+
+  .border-surface {
+    border-color: var(--surface-border);
+  }
+
+  .border-surface-strong {
+    border-color: var(--surface-border-strong);
   }
 
   .outline-accent {
@@ -65,11 +116,12 @@ body {
   color: var(--foreground);
   font-family: var(--font-body), Georgia, serif;
   font-optical-sizing: auto;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 
 ::selection {
   background: rgba(232, 162, 70, 0.32);
-  color: #f5f2eb;
+  color: var(--foreground);
 }
 
 * {
