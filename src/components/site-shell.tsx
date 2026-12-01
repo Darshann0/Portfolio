@@ -370,29 +370,27 @@ export function SiteShell() {
         }}
       />
 
-      {/* Fixed minimal header */}
-      <header
-        className={`fixed inset-x-0 top-0 z-40 w-full transition-all duration-300 ${
-          scrolled
-            ? "border-b border-surface bg-surface-strong py-3.5 backdrop-blur-xl"
-            : "bg-transparent py-6"
-        }`}
-      >
+      {/* Floating minimal header */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full py-5">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 sm:px-8">
           <a
             href="#"
             aria-label="Sudarshan Timalsina"
-            className="inline-flex items-center gap-2 font-serif text-xl tracking-[0.12em] text-[var(--foreground)]"
+            className={`pointer-events-auto inline-flex items-center gap-2 rounded-full font-serif text-xl tracking-[0.12em] text-[var(--foreground)] transition-all ${
+              scrolled
+                ? "border border-surface-strong bg-surface-strong px-3.5 py-1.5 backdrop-blur-xl"
+                : ""
+            }`}
           >
             <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" />
             ST
           </a>
 
-          <div className="flex items-center gap-3">
+          <div className="pointer-events-auto flex items-center gap-2.5">
             <nav
               className={`font-ui hidden items-center gap-6 rounded-full px-5 py-2 text-[13px] font-normal tracking-[0.02em] text-muted transition-all md:flex ${
-                !scrolled && isLight
-                  ? "border border-surface-strong bg-surface-strong backdrop-blur-md"
+                scrolled || isLight
+                  ? "border border-surface-strong bg-surface-strong backdrop-blur-xl"
                   : ""
               }`}
             >
@@ -434,7 +432,7 @@ export function SiteShell() {
               onClick={toggleTheme}
               aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
               title={isLight ? "Dark mode" : "Light mode"}
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-surface-strong bg-surface text-muted transition hover:border-accent-muted hover:text-accent-soft"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-surface-strong bg-surface-strong text-muted backdrop-blur-xl transition hover:border-accent-muted hover:text-accent-soft focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {isLight ? <IconMoon className="size-4" /> : <IconSun className="size-4" />}
             </button>
