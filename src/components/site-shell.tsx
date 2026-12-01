@@ -43,6 +43,16 @@ function IconArrowUpRight({ className = "size-4" }: { className?: string }) {
   );
 }
 
+function IconDownload({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 4v11" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M5 19h14" />
+    </svg>
+  );
+}
+
 function IconMapPin({ className = "size-3.5" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -171,11 +181,11 @@ export function SiteShell() {
 
       {/* Minimal top header */}
       <header className="relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-7 sm:px-8">
-        <a href="#" className="inline-flex items-center gap-2.5 font-serif text-lg tracking-wide text-[#f5f2eb]">
+        <a href="#" aria-label="Sudarshan Timalsina" className="inline-flex items-center gap-2 font-serif text-xl tracking-[0.12em] text-[#f5f2eb]">
           <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_#e8a246]" />
-          Sudarshan Timalsina
+          ST
         </a>
-        <nav className="hidden items-center gap-7 font-mono text-[11px] uppercase tracking-[0.16em] text-[#a19b90] md:flex">
+        <nav className="font-ui hidden items-center gap-7 text-[13px] font-normal tracking-[0.02em] text-[#a19b90] md:flex">
           <a href="#about" className="transition hover:text-[#f5f2eb]">About</a>
           <a href="#experience" className="transition hover:text-[#f5f2eb]">Experience</a>
           <a href="#projects" className="transition hover:text-[#f5f2eb]">Work</a>
@@ -183,7 +193,7 @@ export function SiteShell() {
           <a href="#education" className="transition hover:text-[#f5f2eb]">Education</a>
           <a
             href="#contact"
-            className="rounded-full border border-[#fff5e6]/14 bg-white/[0.03] px-3.5 py-1.5 text-[#f5f2eb] transition hover:border-accent/50 hover:text-accent-soft"
+            className="rounded-full border border-[#fff5e6]/14 bg-white/[0.03] px-4 py-1.5 font-medium text-[#f5f2eb] transition hover:border-accent/50 hover:text-accent-soft"
           >
             Contact
           </a>
@@ -191,45 +201,61 @@ export function SiteShell() {
       </header>
 
       {/* Full-bleed seamless Black Hole hero */}
-      <section className="relative -mt-14 flex min-h-[92vh] w-full items-center overflow-hidden pt-14">
+      <section className="relative -mt-14 flex min-h-[86vh] w-full items-center overflow-hidden pt-10">
         <HeroScene />
 
-        <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-24 sm:px-8">
+        <div className="pointer-events-none relative z-10 mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, ease: "easeOut" }}
-            className="max-w-xl space-y-8"
+            className="max-w-xl space-y-6"
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-[#fff5e6]/10 bg-[#0a090c]/60 px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.22em] text-[#a19b90] backdrop-blur-md">
               <IconMapPin className="size-3.5 text-accent" />
               Chapagaun, Lalitpur · Nepal
             </div>
 
-            <div className="space-y-5">
-              <h1 className="font-serif text-6xl font-normal leading-[0.94] tracking-[-0.015em] text-[#f5f2eb] sm:text-7xl lg:text-[5.6rem]">
+            <div className="space-y-4">
+              <h1 className="font-serif text-6xl font-normal leading-[0.94] tracking-[-0.015em] text-[#f5f2eb] sm:text-7xl lg:text-[5.5rem]">
                 Sudarshan{" "}
                 <span className="italic text-accent-soft">Timalsina</span>
               </h1>
-              <p className="max-w-md text-lg leading-relaxed text-[#b3ada2] sm:text-[1.22rem]">
+              <p className="max-w-md text-lg leading-relaxed text-[#b3ada2] sm:text-[1.2rem]">
                 Accurate AI data operations, methodical quality assurance, and dependable IT infrastructure.
               </p>
             </div>
 
-            <div className="pointer-events-auto flex flex-wrap items-center gap-3 pt-1 font-mono text-xs tracking-wide">
+            <div className="font-ui pointer-events-auto flex flex-wrap items-center gap-3 text-[13px] tracking-[0.01em]">
               <a
-                href="#experience"
+                href="/resume.pdf"
+                download="Sudarshan_Timalsina_Resume.pdf"
                 className="inline-flex items-center gap-2 rounded-full bg-[#f5f2eb] px-5 py-2.5 font-medium text-[#050507] transition hover:bg-accent-soft"
               >
-                View Experience
-                <IconArrowUpRight className="size-3.5" />
+                Download Resume
+                <IconDownload className="size-3.5" />
               </a>
               <a
                 href="#projects"
-                className="inline-flex items-center gap-2 rounded-full border border-[#fff5e6]/14 bg-white/[0.03] px-5 py-2.5 text-[#e7e2d8] backdrop-blur-sm transition hover:border-accent/45 hover:text-accent-soft"
+                className="inline-flex items-center gap-2 rounded-full border border-[#fff5e6]/14 bg-white/[0.03] px-5 py-2.5 font-normal text-[#e7e2d8] backdrop-blur-sm transition hover:border-accent/45 hover:text-accent-soft"
               >
                 Selected Work
               </a>
+            </div>
+
+            <div className="flex flex-wrap items-start gap-9 pt-1 sm:gap-12">
+              <div>
+                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">3+</div>
+                <div className="mt-1.5 font-mono text-[11px] text-[#8b857a]">years experience</div>
+              </div>
+              <div>
+                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">{projects.length}</div>
+                <div className="mt-1.5 font-mono text-[11px] text-[#8b857a]">featured project</div>
+              </div>
+              <div>
+                <div className="font-serif text-3xl font-medium leading-none text-[#f5f2eb] sm:text-[2.1rem]">{skills.length}+</div>
+                <div className="mt-1.5 font-mono text-[11px] text-[#8b857a]">core capabilities</div>
+              </div>
             </div>
           </motion.div>
         </div>

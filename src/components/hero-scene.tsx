@@ -971,29 +971,29 @@ function OrbitalSystem({
   }, [glowTexture]);
 
   useFrame((_, delta) => {
-    // Smooth pointer-driven parallax tilt & shift across the hero div
+    // Subtle pointer-driven parallax so nodes stay effortless to click
     if (parallaxGroupRef.current) {
-      const mx = zoomedClusterId ? mouseRef.current.x * 0.04 : mouseRef.current.x;
-      const my = zoomedClusterId ? mouseRef.current.y * 0.04 : mouseRef.current.y;
-      const pLerp = Math.min(1, delta * 3.8);
+      const mx = zoomedClusterId ? 0 : mouseRef.current.x;
+      const my = zoomedClusterId ? 0 : mouseRef.current.y;
+      const pLerp = Math.min(1, delta * 2.4);
       parallaxGroupRef.current.rotation.y = THREE.MathUtils.lerp(
         parallaxGroupRef.current.rotation.y,
-        mx * 0.22,
+        mx * 0.055,
         pLerp,
       );
       parallaxGroupRef.current.rotation.x = THREE.MathUtils.lerp(
         parallaxGroupRef.current.rotation.x,
-        -my * 0.14,
+        -my * 0.038,
         pLerp,
       );
       parallaxGroupRef.current.position.x = THREE.MathUtils.lerp(
         parallaxGroupRef.current.position.x,
-        mx * 0.18,
+        mx * 0.045,
         pLerp,
       );
       parallaxGroupRef.current.position.y = THREE.MathUtils.lerp(
         parallaxGroupRef.current.position.y,
-        (isWide ? -0.04 : -0.32) + my * 0.12,
+        (isWide ? -0.04 : -0.32) + my * 0.032,
         pLerp,
       );
     }

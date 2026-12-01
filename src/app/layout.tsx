@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, IBM_Plex_Mono, Newsreader } from "next/font/google";
+import { Cormorant_Garamond, Newsreader, Outfit } from "next/font/google";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -16,10 +16,10 @@ const cormorant = Cormorant_Garamond({
   style: ["normal", "italic"],
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const outfit = Outfit({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500"],
+  variable: "--font-ui",
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -43,7 +43,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${cormorant.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${newsreader.variable} ${cormorant.variable} ${outfit.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#050507] text-[#f5f2eb]">{children}</body>
     </html>
